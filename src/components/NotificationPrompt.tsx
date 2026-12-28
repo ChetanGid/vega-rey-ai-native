@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Modal, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Button } from "./ui";
 import { Icon } from "./Icon";
 import { askNotifications, declineNotifications, shouldExplainNotifications } from "../lib/notify";
@@ -37,6 +38,11 @@ export function NotificationPrompt() {
     declineNotifications();
   }, []);
 
+  /* Same reason as Sheet: a Modal is outside the navigator, so the system
+   * navigation bar would sit over "Not now". space.xxl alone is 32dp and a
+   * three-button bar is about 48. */
+  const insets = useSafeAreaInsets();
+
   return (
     <Modal visible={open} transparent animationType="fade" onRequestClose={later}>
       <View style={{ flex: 1, backgroundColor: colors.scrim, justifyContent: "flex-end" }}>
@@ -48,7 +54,7 @@ export function NotificationPrompt() {
             borderTopWidth: hairline,
             borderTopColor: colors.line,
             padding: space.xl,
-            paddingBottom: space.xxl,
+            paddingBottom: space.xxl + insets.bottom,
             gap: space.md,
           }}
         >

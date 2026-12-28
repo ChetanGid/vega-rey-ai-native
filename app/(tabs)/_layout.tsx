@@ -1,6 +1,7 @@
 import { Fragment } from "react";
 import { Redirect, Tabs } from "expo-router";
 import { Icon } from "../../src/components/Icon";
+import { UnderTabs } from "../../src/components/ui";
 import { NotificationPrompt } from "../../src/components/NotificationPrompt";
 import { useAuth, useRoles } from "../../src/lib/auth";
 import { colors, fonts, hairline } from "../../src/theme";
@@ -28,6 +29,10 @@ export default function TabsLayout() {
   if (status === "signedOut") return <Redirect href="/(auth)/sign-in" />;
 
   return (
+    /* Everything below this point has the tab bar beneath it, and the tab
+     * bar's height already includes the navigation-bar inset. Screens and
+     * floating bars read this so they do not add it a second time. */
+    <UnderTabs.Provider value>
     <Fragment>
     <Tabs
       screenOptions={{
@@ -69,5 +74,6 @@ export default function TabsLayout() {
     {/* Silent until a request has been sent — see src/lib/notify.ts. */}
     <NotificationPrompt />
     </Fragment>
+    </UnderTabs.Provider>
   );
 }

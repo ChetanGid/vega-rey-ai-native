@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
-import { UndoBar } from "./ui";
+import { UndoBar, useUnderTabs } from "./ui";
 import { api, OPEN_STATUSES } from "../lib/api";
 import { notifyRequestDone } from "../lib/notify";
 import { keys } from "../lib/query";
@@ -35,6 +36,11 @@ export function SentBar({
   onDismiss: () => void;
 }) {
   const qc = useQueryClient();
+  /* Absolutely positioned, so Screen's bottom padding does not lift it.
+   * Today this bar only appears on the Requests tab, where the tab bar
+   * already holds the inset, but it reads the flag rather than assume. */
+  const insets = useSafeAreaInsets();
+  const underTabs = useUnderTabs();
   const [phase, setPhase] = useState<"undo" | "watching">("undo");
   /* A ref, not state: telling you once is a fact about this component's life,
      not something the screen is drawn from, and writing it as state would put
@@ -100,7 +106,7 @@ export function SentBar({
 
   if (!settled) {
     return (
-      <View style={s.bar}>
+      <View style={[s.bar, { bottom: space.lg + (underTabs ? 0 : insets.bottom) }]}>
         <View style={s.spinner} />
         <Text style={[t.body, { flex: 1, color: colors.accentInk }]} numberOfLines={1}>
           {r?.statusDetail ?? "Working on it"}
@@ -111,7 +117,7 @@ export function SentBar({
 
   const failed = r.status === "FAILED" || r.status === "CANCELLED";
   return (
-    <View style={s.bar}>
+    <View style={[s.bar, { bottom: space.lg + (underTabs ? 0 : insets.bottom) }]}>
       <Text style={[t.body, { flex: 1, color: colors.accentInk }]} numberOfLines={2}>
         {failed
           ? (r.statusDetail ?? r.statusLabel)

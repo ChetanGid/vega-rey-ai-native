@@ -1,4 +1,4 @@
-import { useEffect, useState, type ComponentRef, type ReactNode, type Ref } from "react";
+import { createContext, useContext, useEffect, useState, type ComponentRef, type ReactNode, type Ref } from "react";
 import {
   ActivityIndicator,
   Pressable,
@@ -10,7 +10,7 @@ import {
   type TextInputProps,
   type ViewStyle,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Haptics from "expo-haptics";
 import * as Clipboard from "expo-clipboard";
 import { ApiError } from "../lib/api";
@@ -21,17 +21,26 @@ import { Icon, type IconName } from "./Icon";
  * hairline rules and flat surfaces, which a Material or Bootstrap-shaped
  * library fights rather than helps. */
 
+/* Is a tab bar sitting under this screen?
+ *
+ * Android draws the app edge to edge, so the gesture pill or the three
+ * button bar covers whatever is at the foot of the screen — on a handset it
+ * was over the chat composer, a sheet's Cancel and the sign-in footer. The
+ * cure is to add the bottom inset, but only where nothing else already has:
+ * the tab bar's own height includes that inset, so a tab screen stops above
+ * it and adding more would just open a gap.
+ *
+ * The tabs navigator does not hand its screens a zeroed inset (checked in
+ * BottomTabView: it passes insets to the tab bar and to nothing else), and
+ * its height context has no import path out of expo-router's build. So the
+ * tabs layout says so itself, and everything below reads it. */
+export const UnderTabs = createContext(false);
+export const useUnderTabs = () => useContext(UnderTabs);
+
 export function Screen({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
-  /* Both edges, not just the top.
-   *
-   * Android draws this app edge to edge, so the gesture pill or the three
-   * button bar sits over whatever is at the foot of the screen — it was
-   * covering the chat composer, a sheet's Cancel and the sign-in footer on
-   * a real handset. Inside the tabs the tab bar has already eaten that
-   * inset, and react-native-safe-area-context hands this view a zeroed
-   * bottom there, so claiming it costs those screens nothing. */
+  const underTabs = useUnderTabs();
   return (
-    <SafeAreaView edges={["top", "bottom"]} style={[s.screen, style]}>
+    <SafeAreaView edges={underTabs ? ["top"] : ["top", "bottom"]} style={[s.screen, style]}>
       {children}
     </SafeAreaView>
   );
@@ -489,6 +498,11 @@ export function UndoBar({
 }) {
   const [left, setLeft] = useState(seconds);
   const [state, setState] = useState<"waiting" | "undoing" | "stopped" | "too-late">("waiting");
+  /* An absolutely positioned child is laid out against its parent's padding
+   * box, so Screen's safe-area padding does not move it: this bar clears the
+   * navigation bar itself — unless a tab bar is already in the way. */
+  const insets = useSafeAreaInsets();
+  const underTabs = useUnderTabs();
 
   useEffect(() => {
     if (state !== "waiting") return;
@@ -524,7 +538,7 @@ export function UndoBar({
           : label;
 
   return (
-    <View style={s.undo}>
+    <View style={[s.undo, { bottom: space.lg + (underTabs ? 0 : insets.bottom) }]}>
       <Text style={[t.small, { color: colors.accentInk, flex: 1 }]} numberOfLines={2}>
         {text}
       </Text>
