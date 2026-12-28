@@ -1,8 +1,9 @@
 import { useMemo, useState } from "react";
-import { Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
+import { RefreshControl, ScrollView, Text, View } from "react-native";
 import { Stack, router, useLocalSearchParams } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
 import {
+  Button,
   Empty,
   ErrorState,
   errorParts,
@@ -15,7 +16,6 @@ import {
   Section,
 } from "../src/components/ui";
 import { Chip, chipRow } from "../src/components/Sheet";
-import { Icon } from "../src/components/Icon";
 import { NewProposal } from "../src/components/NewProposal";
 import { api, errorText, fmtMoney, fmtTime, type Proposal, type ProposalStatus } from "../src/lib/api";
 import { useAuth } from "../src/lib/auth";
@@ -128,14 +128,7 @@ export default function Proposals() {
            employee, yet POST /proposals accepts theirs if they raise it as a
            freelancer. Hiding the button would hide a door that is open. */
         right={
-          <Pressable
-            onPress={() => setRaising(true)}
-            hitSlop={10}
-            accessibilityRole="button"
-            accessibilityLabel="Raise a proposal"
-          >
-            <Icon name="plus" size={22} color={colors.accent} />
-          </Pressable>
+          <Button variant="quiet" icon="plus" label="Raise a proposal" onPress={() => setRaising(true)} />
         }
       />
 

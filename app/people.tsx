@@ -1,8 +1,9 @@
 import { useMemo, useState } from "react";
-import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
+import { RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Stack, router } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
 import {
+  Button,
   Empty,
   ErrorState,
   errorParts,
@@ -19,7 +20,6 @@ import { AddPerson } from "../src/components/AddPerson";
 import { useAuth, useRoles } from "../src/lib/auth";
 import { keys } from "../src/lib/query";
 import { useOnline } from "../src/lib/useOnline";
-import { Icon } from "../src/components/Icon";
 import { colors, hairline, space, type as t } from "../src/theme";
 
 /* People — "search first, then A–Z", as the board has it.
@@ -81,14 +81,7 @@ export default function People() {
            POST /org/employe is a flat 403 without manageOrganization. */
         right={
           pages?.manageOrganization ? (
-            <Pressable
-              onPress={() => setAdding(true)}
-              hitSlop={10}
-              accessibilityRole="button"
-              accessibilityLabel="Add a person"
-            >
-              <Icon name="plus" size={22} color={colors.accent} />
-            </Pressable>
+            <Button variant="quiet" icon="plus" label="Add a person" onPress={() => setAdding(true)} />
           ) : undefined
         }
       />

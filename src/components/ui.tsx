@@ -376,7 +376,12 @@ const s = StyleSheet.create({
   },
   btnPrimary: { backgroundColor: colors.accent },
   btnSecondary: { backgroundColor: colors.surface, borderWidth: hairline, borderColor: colors.line },
-  btnQuiet: { backgroundColor: "transparent" },
+  /* Quiet used to be bare text on the page: the right weight next to a
+   * large title, but on a handset nothing said it could be tapped — the
+   * Tasks header read as a heading with two words after it. It keeps the
+   * light weight and the transparent ground, and gains the hairline that
+   * every other tappable surface in the kit has. */
+  btnQuiet: { backgroundColor: "transparent", borderWidth: hairline, borderColor: colors.line },
   field: {
     backgroundColor: colors.surface,
     borderWidth: hairline,

@@ -1,8 +1,9 @@
 import { useMemo, useState } from "react";
-import { Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
+import { RefreshControl, ScrollView, Text, View } from "react-native";
 import { Stack, router } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
 import {
+  Button,
   Empty,
   ErrorState,
   errorParts,
@@ -14,7 +15,6 @@ import {
   Row,
   Screen,
 } from "../src/components/ui";
-import { Icon } from "../src/components/Icon";
 import { NewProject } from "../src/components/NewProject";
 import { api, errorText } from "../src/lib/api";
 import { keys } from "../src/lib/query";
@@ -60,14 +60,7 @@ export default function Projects() {
         title="Projects"
         kicker={all.length ? `${all.length} in all` : undefined}
         right={
-          <Pressable
-            onPress={() => setNewOpen(true)}
-            hitSlop={10}
-            accessibilityRole="button"
-            accessibilityLabel="New project"
-          >
-            <Icon name="plus" size={22} color={colors.accent} />
-          </Pressable>
+          <Button variant="quiet" icon="plus" label="New project" onPress={() => setNewOpen(true)} />
         }
       />
 
