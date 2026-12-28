@@ -52,3 +52,7 @@ expo-env.d.ts
 # Env
 .env
 .env.local
+
+# Signing material - never commit
+credentials.json
+credentials/
