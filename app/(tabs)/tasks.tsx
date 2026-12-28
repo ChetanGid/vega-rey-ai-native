@@ -176,8 +176,8 @@ export default function Tasks() {
           title="Tasks"
           right={
             <View style={{ flexDirection: "row", gap: space.sm }}>
-              {canGive ? <Button variant="quiet" label="+ Give a task" onPress={() => setGiving(true)} /> : null}
-              <Button variant="quiet" label="Projects" onPress={() => router.push("/projects")} />
+              {canGive ? <Button variant="quiet" iconOnly icon="addTask" label="Give a task" onPress={() => setGiving(true)} /> : null}
+              <Button variant="quiet" iconOnly icon="folder" label="Projects" onPress={() => router.push("/projects")} />
             </View>
           }
         />

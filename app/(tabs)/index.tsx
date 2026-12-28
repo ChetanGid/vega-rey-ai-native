@@ -143,7 +143,7 @@ export default function Home() {
         {canSeeTasks ? (
           <Section
             label="Your work"
-            right={<Button variant="quiet" label="All" onPress={() => router.push("/(tabs)/tasks")} />}
+            right={<Button variant="quiet" iconOnly icon="list" label="All" onPress={() => router.push("/(tabs)/tasks")} />}
           >
             {tasks.isPending ? (
               <Skeleton rows={3} />
@@ -219,7 +219,7 @@ function Asked({ bare }: { bare: boolean }) {
   }
 
   return (
-    <Section label="What you asked" right={<Button variant="quiet" label="All" onPress={() => router.push("/(tabs)/requests")} />}>
+    <Section label="What you asked" right={<Button variant="quiet" iconOnly icon="list" label="All" onPress={() => router.push("/(tabs)/requests")} />}>
       {rows.slice(0, 5).map((r, i) => (
         <Row
           key={r.id}
@@ -249,7 +249,7 @@ function ProposalsWaiting() {
   return (
     <Section
       label={`Proposals waiting · ${rows.length}`}
-      right={<Button variant="quiet" label="All" onPress={() => router.push("/proposals")} />}
+      right={<Button variant="quiet" iconOnly icon="list" label="All" onPress={() => router.push("/proposals")} />}
     >
       {rows.slice(0, 3).map((p, i) => (
         <Row

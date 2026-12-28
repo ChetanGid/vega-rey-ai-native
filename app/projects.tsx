@@ -60,7 +60,7 @@ export default function Projects() {
         title="Projects"
         kicker={all.length ? `${all.length} in all` : undefined}
         right={
-          <Button variant="quiet" icon="plus" label="New project" onPress={() => setNewOpen(true)} />
+          <Button variant="quiet" iconOnly icon="addProject" label="New project" onPress={() => setNewOpen(true)} />
         }
       />
 

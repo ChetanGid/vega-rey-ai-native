@@ -128,7 +128,7 @@ export default function Proposals() {
            employee, yet POST /proposals accepts theirs if they raise it as a
            freelancer. Hiding the button would hide a door that is open. */
         right={
-          <Button variant="quiet" icon="plus" label="Raise a proposal" onPress={() => setRaising(true)} />
+          <Button variant="quiet" iconOnly icon="addProposal" label="Raise a proposal" onPress={() => setRaising(true)} />
         }
       />
 

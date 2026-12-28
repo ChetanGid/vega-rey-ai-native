@@ -67,6 +67,26 @@ const PATHS = {
   // A paper clip for the composer, and a frame for a picture that came back.
   clip: "M15.5 10v6a3.5 3.5 0 0 1-7 0V8a2.3 2.3 0 0 1 4.6 0v7.5a1.2 1.2 0 0 1-2.4 0V10",
   image: "M4.5 5.5h15v13h-15zM4.5 15l4-4 3.5 3.5 3-2.5 4 3.5M15 9.3a.8.8 0 1 1-1.6 0 .8.8 0 0 1 1.6 0",
+  /* Six glyphs for the actions that used to be words.
+   *
+   * Four of them are "make a new X", and a bare plus said that four times
+   * over without ever saying what X was — which is why the plus on Projects,
+   * People and Proposals was unreadable in the first place. So each carries
+   * its subject at the left and the same small plus at the lower right: a
+   * checked square for a task, a folder for a project, a head and shoulders
+   * for a person, a sheet for a proposal. The plus sits in the same place in
+   * all four so a row of them reads as one family.
+   *
+   * All inside the 4..20 box, like the rest. */
+  addTask: "M5.5 5h7A1.5 1.5 0 0 1 14 6.5v6M4 8v6.5A1.5 1.5 0 0 0 5.5 16h6M6.8 10.3l1.9 1.9 3.4-3.8M17 13.5v5.5M14.2 16.2h5.5",
+  addProject: "M4 7.4A1.4 1.4 0 0 1 5.4 6h3l1.4 1.8h4.3A1.4 1.4 0 0 1 15.5 9.2V12M4 12v3.6A1.4 1.4 0 0 0 5.4 17h6.1M17 13.5v5.5M14.2 16.2h5.5",
+  addPerson: "M12 8.4a2.7 2.7 0 1 1-5.4 0 2.7 2.7 0 0 1 5.4 0ZM4.3 17.4c0-2.7 2.1-4.1 5-4.1 1 0 1.9.2 2.6.5M17 13.5v5.5M14.2 16.2h5.5",
+  addProposal: "M5.4 5h6l3 3v4M5.4 5A1.4 1.4 0 0 0 4 6.4v9.2A1.4 1.4 0 0 0 5.4 17h6.1M11.4 5v3h3M17 13.5v5.5M14.2 16.2h5.5",
+  /* A plain folder, for going to the projects rather than making one. */
+  folder: "M4 7.4A1.4 1.4 0 0 1 5.4 6h3l1.4 1.8h4.8A1.4 1.4 0 0 1 16 9.2v6.4A1.4 1.4 0 0 1 14.6 17H5.4A1.4 1.4 0 0 1 4 15.6Z",
+  /* Three rules, for "show me all of them". Shorter at the foot so it reads
+     as a list that continues rather than a stack of equal bars. */
+  list: "M4.5 7.5h15M4.5 12h15M4.5 16.5h9",
 } as const;
 
 export type IconName = keyof typeof PATHS;

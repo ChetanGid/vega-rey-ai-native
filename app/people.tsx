@@ -81,7 +81,7 @@ export default function People() {
            POST /org/employe is a flat 403 without manageOrganization. */
         right={
           pages?.manageOrganization ? (
-            <Button variant="quiet" icon="plus" label="Add a person" onPress={() => setAdding(true)} />
+            <Button variant="quiet" iconOnly icon="addPerson" label="Add a person" onPress={() => setAdding(true)} />
           ) : undefined
         }
       />

@@ -183,6 +183,7 @@ export function Button({
   loading,
   disabled,
   icon,
+  iconOnly,
 }: {
   label: string;
   onPress: () => void;
@@ -190,11 +191,18 @@ export function Button({
   loading?: boolean;
   disabled?: boolean;
   icon?: IconName;
+  /** Show the glyph alone. `label` still goes to the screen reader and is
+   *  what the button is called, so it is never dropped — only hidden. Use it
+   *  where the glyph names the thing on its own; never for Cancel, Back or
+   *  anything whose meaning lives in its words. */
+  iconOnly?: boolean;
 }) {
   const off = disabled || loading;
+  const bare = iconOnly && icon;
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={label}
       disabled={off}
       onPress={() => {
         void Haptics.selectionAsync();
@@ -202,6 +210,7 @@ export function Button({
       }}
       style={({ pressed }) => [
         s.btn,
+        bare ? s.btnBare : null,
         variant === "primary" ? s.btnPrimary : variant === "secondary" ? s.btnSecondary : s.btnQuiet,
         pressed && !off ? s.pressed : null,
         off ? { opacity: 0.5 } : null,
@@ -214,10 +223,11 @@ export function Button({
           {icon ? (
             <Icon
               name={icon}
-              size={18}
+              size={bare ? 21 : 18}
               color={variant === "primary" ? colors.accentInk : colors.accent}
             />
           ) : null}
+          {bare ? null : (
           <Text
             style={[
               t.body,
@@ -227,6 +237,7 @@ export function Button({
           >
             {label}
           </Text>
+          )}
         </View>
       )}
     </Pressable>
@@ -374,6 +385,9 @@ const s = StyleSheet.create({
     justifyContent: "center",
     paddingHorizontal: space.lg,
   },
+  /* A glyph alone wants a square, not a pill with a word's worth of air in
+   * it. 46 keeps the tap target the size every other button has. */
+  btnBare: { width: 46, paddingHorizontal: 0 },
   btnPrimary: { backgroundColor: colors.accent },
   btnSecondary: { backgroundColor: colors.surface, borderWidth: hairline, borderColor: colors.line },
   /* Quiet used to be bare text on the page: the right weight next to a
