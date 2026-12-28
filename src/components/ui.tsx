@@ -22,8 +22,16 @@ import { Icon, type IconName } from "./Icon";
  * library fights rather than helps. */
 
 export function Screen({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
+  /* Both edges, not just the top.
+   *
+   * Android draws this app edge to edge, so the gesture pill or the three
+   * button bar sits over whatever is at the foot of the screen — it was
+   * covering the chat composer, a sheet's Cancel and the sign-in footer on
+   * a real handset. Inside the tabs the tab bar has already eaten that
+   * inset, and react-native-safe-area-context hands this view a zeroed
+   * bottom there, so claiming it costs those screens nothing. */
   return (
-    <SafeAreaView edges={["top"]} style={[s.screen, style]}>
+    <SafeAreaView edges={["top", "bottom"]} style={[s.screen, style]}>
       {children}
     </SafeAreaView>
   );

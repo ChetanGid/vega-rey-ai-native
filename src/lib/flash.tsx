@@ -26,6 +26,7 @@
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Haptics from "expo-haptics";
 import { colors, radius, space, type as t } from "../theme";
 
@@ -72,6 +73,10 @@ export function FlashProvider({ children }: { children: React.ReactNode }) {
 }
 
 function Bar({ flash, onDone }: { flash: Flash; onDone: () => void }) {
+  /* 96 was measured against the tab bar, which itself grows by the
+   * navigation inset on an edge-to-edge Android screen. Add the same inset
+   * so the bar keeps its distance instead of landing on the tabs. */
+  const insets = useSafeAreaInsets();
   const hasUndo = !!flash.undo;
   const [state, setState] = useState<"waiting" | "working" | "undone" | "failed">("waiting");
   const [left, setLeft] = useState(flash.seconds ?? (hasUndo ? 7 : 4));
@@ -112,7 +117,7 @@ function Bar({ flash, onDone }: { flash: Flash; onDone: () => void }) {
           : flash.message;
 
   return (
-    <View style={s.bar} pointerEvents="box-none" accessibilityLiveRegion="polite">
+    <View style={[s.bar, { bottom: 96 + insets.bottom }]} pointerEvents="box-none" accessibilityLiveRegion="polite">
       <Text style={[t.small, { color: colors.accentInk, flex: 1 }]} numberOfLines={2}>
         {text}
       </Text>
@@ -143,7 +148,8 @@ const s = StyleSheet.create({
     position: "absolute",
     /* Clear of the tab bar on the five tab screens, and of the gesture bar
        everywhere else. One number, because the bar is mounted once and does
-       not know which kind of screen is under it. */
+       not know which kind of screen is under it, plus the navigation inset
+       the component adds at render. */
     bottom: 96,
     left: space.lg,
     right: space.lg,

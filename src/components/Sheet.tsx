@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colors, hairline, radius, space, type as t } from "../theme";
 
 /* The bottom sheet the boards use for anything you write rather than read:
@@ -30,6 +31,10 @@ export function Sheet({
   children: ReactNode;
   locked?: boolean;
 }) {
+  /* A Modal is its own window: it is not inside the navigator, so nothing
+   * has subtracted the navigation bar for it. Without this the last control
+   * in a sheet — usually Cancel — sits under the system buttons. */
+  const insets = useSafeAreaInsets();
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
       {visible ? (
@@ -41,7 +46,7 @@ export function Sheet({
             onPress={locked ? undefined : onClose}
           />
           <KeyboardAvoidingView behavior="padding" style={s.lift} keyboardVerticalOffset={0}>
-            <View style={s.sheet}>
+            <View style={[s.sheet, { paddingBottom: space.xl + insets.bottom }]}>
               <View style={s.grabber} />
               <Text style={t.h2}>{title}</Text>
               {subtitle ? <Text style={[t.small, { marginTop: 2 }]}>{subtitle}</Text> : null}
