@@ -12,7 +12,8 @@
     "lint": "eslint .",
     "doctor": "npx expo-doctor",
     "dev": "expo start --dev-client",
-    "export:shaken": "node scripts/export.js"
+    "export:shaken": "node scripts/export.js",
+    "apk": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-apk.ps1"
   },
   "dependencies": {
     "@expo-google-fonts/fraunces": "^0.4.3",
