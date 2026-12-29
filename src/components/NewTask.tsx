@@ -300,6 +300,14 @@ function Body({
         />
 
         <View style={{ gap: space.sm }}>
+          {/* A dead button with no reason beside it reads as a broken screen.
+              The title field is the first thing on this step, and once the
+              keyboard is up it has usually scrolled out of sight. */}
+          {title.trim().length < 3 ? (
+            <Text style={[t.small, { textAlign: "center" }]}>
+              Give the task a title first — at least three characters.
+            </Text>
+          ) : null}
           <Button
             label="Next: who does it"
             disabled={title.trim().length < 3}

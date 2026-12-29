@@ -198,11 +198,23 @@ export function Button({
   iconOnly?: boolean;
 }) {
   const off = disabled || loading;
+  /* Disabled is a colour, not a transparency.
+   *
+   * `opacity` flattens the fill and the label together against the page, so
+   * a filled button landed at 2.81:1 — under the 3:1 floor for large text,
+   * let alone the 4.5:1 for normal. The wash/muted pair is measured like the
+   * rest of the palette: 4.77:1 on paper, 6.36:1 on ink.
+   *
+   * Loading keeps the live colours — the spinner already says it is busy,
+   * and dimming it reads as broken rather than working. */
+  const inert = !!disabled && !loading;
   const bare = iconOnly && icon;
+  const fg = inert ? colors.muted : variant === "primary" ? colors.accentInk : colors.accent;
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
+      accessibilityState={{ disabled: off }}
       disabled={off}
       onPress={() => {
         void Haptics.selectionAsync();
@@ -212,8 +224,8 @@ export function Button({
         s.btn,
         bare ? s.btnBare : null,
         variant === "primary" ? s.btnPrimary : variant === "secondary" ? s.btnSecondary : s.btnQuiet,
+        inert && variant === "primary" ? s.btnPrimaryOff : null,
         pressed && !off ? s.pressed : null,
-        off ? { opacity: 0.5 } : null,
       ]}
     >
       {loading ? (
@@ -224,7 +236,7 @@ export function Button({
             <Icon
               name={icon}
               size={bare ? 21 : 18}
-              color={variant === "primary" ? colors.accentInk : colors.accent}
+              color={fg}
             />
           ) : null}
           {bare ? null : (
@@ -232,7 +244,7 @@ export function Button({
             style={[
               t.body,
               { fontFamily: "Inter_600SemiBold" },
-              variant === "primary" ? { color: colors.accentInk } : { color: colors.accent },
+              { color: fg },
             ]}
           >
             {label}
@@ -389,6 +401,9 @@ const s = StyleSheet.create({
    * it. 46 keeps the tap target the size every other button has. */
   btnBare: { width: 46, paddingHorizontal: 0 },
   btnPrimary: { backgroundColor: colors.accent },
+  /* The disabled fill. A flat wash rather than a faded accent, so the label
+   * keeps its contrast instead of dissolving into the page. */
+  btnPrimaryOff: { backgroundColor: colors.wash },
   btnSecondary: { backgroundColor: colors.surface, borderWidth: hairline, borderColor: colors.line },
   /* Quiet used to be bare text on the page: the right weight next to a
    * large title, but on a handset nothing said it could be tapped — the

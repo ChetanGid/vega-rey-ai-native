@@ -17,7 +17,7 @@ import { Icon } from "../../src/components/Icon";
 import { CardList } from "../../src/components/Cards";
 import { Markdown } from "../../src/components/Markdown";
 import { AnswerActions } from "../../src/components/AnswerActions";
-import { Sheet } from "../../src/components/Sheet";
+import { Chip, chipRow, Sheet } from "../../src/components/Sheet";
 import { MentionStrip, useMentions, withMention } from "../../src/components/Mentions";
 import { Button, ErrorState, errorParts, Loading, OfflineBar, QueuedBar, Screen, UndoBar } from "../../src/components/ui";
 import { api, errorText, fmtTime, modelName, type Attachment, type Candidate, type Message } from "../../src/lib/api";
@@ -58,6 +58,11 @@ export default function ChatThread() {
      GET /models. Offering the list in front of a model that would ignore it
      is worse than not offering it at all. */
   const takesMentions = chat.choices.some((c) => c.choice === chat.choice && c.mentions);
+  /* useChat has carried `choice` and `setChoice` since the composer was
+     built, but nothing ever rendered the control, so a thread was stuck on
+     whatever it opened with. One choice is not a choice — the row only earns
+     its space when the server offers more than one. */
+  const showModels = chat.choices.length > 1;
   const at = useMentions(text, takesMentions && online);
 
   /** Files going out with the next message. Cleared when it is sent. */
@@ -248,7 +253,28 @@ export default function ChatThread() {
           />
         ) : null}
 
-        <View style={s.composer}>
+        {showModels ? (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+            style={s.models}
+            contentContainerStyle={chipRow}
+          >
+            {chat.choices.map((c) => (
+              <Chip
+                key={c.choice}
+                label={c.label.replace(" (test model)", "")}
+                small
+                on={c.choice === chat.choice}
+                off={!c.available}
+                onPress={() => chat.setChoice(c.choice)}
+              />
+            ))}
+          </ScrollView>
+        ) : null}
+
+        <View style={[s.composer, showModels ? { borderTopWidth: 0 } : null]}>
           {/* Photos and files go up inside the message itself, as base64 in the
               JSON body — the chat endpoint has no multipart upload. */}
           <Pressable
@@ -475,6 +501,16 @@ const s = StyleSheet.create({
   bubble: { maxWidth: "88%", paddingHorizontal: space.md, paddingVertical: space.sm, borderRadius: radius.card },
   mine: { backgroundColor: colors.accent },
   theirs: { backgroundColor: colors.surface, borderWidth: hairline, borderColor: colors.line },
+  /* Sits directly on top of the composer and takes the hairline with it, so
+   * the dock still reads as one surface rather than two stacked bars. */
+  models: {
+    flexGrow: 0,
+    paddingHorizontal: space.lg,
+    paddingTop: space.sm,
+    backgroundColor: colors.surface,
+    borderTopWidth: hairline,
+    borderTopColor: colors.line,
+  },
   composer: {
     flexDirection: "row",
     alignItems: "flex-end",
