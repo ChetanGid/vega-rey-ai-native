@@ -16,7 +16,8 @@
       "infoPlist": {
         "NSFaceIDUsageDescription": "Unlock Vega Rey with Face ID.",
         "NSMicrophoneUsageDescription": "Record a voice note to send to Vega.",
-        "NSPhotoLibraryUsageDescription": "Attach an image to a request."
+        "NSPhotoLibraryUsageDescription": "Attach an image to a request.",
+        "ITSAppUsesNonExemptEncryption": false
       }
     },
     "android": {
