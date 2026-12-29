@@ -421,7 +421,7 @@ function Bubble({
         </View>
       ) : null}
 
-      {message.body ? (
+      {message.body.trim() ? (
         <View style={[s.bubble, mine ? s.mine : s.theirs]}>
           {/* An answer is markdown; a question is what the person typed, and
               rendering their asterisks as italics would change their words. */}
@@ -504,8 +504,16 @@ const s = StyleSheet.create({
   /* Sits directly on top of the composer and takes the hairline with it, so
    * the dock still reads as one surface rather than two stacked bars. */
   models: {
+    /* flexShrink 0 is the point of this block. The dock holds the mention
+     * strip, this row and the composer; with the keyboard up they compete
+     * for what is left, and a row that may shrink loses — it kept its
+     * width and lost its height, so the chips were sliced through the
+     * middle of their labels. It gives up nothing now; the strip above it
+     * scrolls instead. */
     flexGrow: 0,
+    flexShrink: 0,
     paddingTop: space.sm,
+    paddingBottom: space.xs,
     backgroundColor: colors.surface,
     borderTopWidth: hairline,
     borderTopColor: colors.line,
