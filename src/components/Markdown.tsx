@@ -136,6 +136,7 @@ function blocks(src: string, color?: string): ReactNode {
             accessibilityRole="header"
             style={[
               b.level === 1 ? t.h2 : t.h3,
+              s.flow,
               tint,
               { marginTop: k === 0 ? 0 : space.xs },
             ]}
@@ -149,8 +150,8 @@ function blocks(src: string, color?: string): ReactNode {
           <View key={k} style={{ gap: 4 }}>
             {b.items.map((it, j) => (
               <View key={j} style={s.item}>
-                <Text style={[t.body, tint, s.bullet]}>{b.ordered ? `${j + 1}.` : "\u2022"}</Text>
-                <Text style={[t.body, tint, { flex: 1 }]}>{inline(it, color)}</Text>
+                <Text style={[t.body, s.flow, tint, s.bullet]}>{b.ordered ? `${j + 1}.` : "\u2022"}</Text>
+                <Text style={[t.body, s.flow, tint, { flex: 1 }]}>{inline(it, color)}</Text>
               </View>
             ))}
           </View>
@@ -196,7 +197,7 @@ function blocks(src: string, color?: string): ReactNode {
 
       case "para":
         return (
-          <Text key={k} style={[t.body, tint]}>
+          <Text key={k} style={[t.body, s.flow, tint]}>
             {inline(b.text, color)}
           </Text>
         );
@@ -216,7 +217,11 @@ function inline(text: string, color?: string): ReactNode {
     const whole = m[0];
     if (m[1])
       parts.push(
-        <Text key={k++} style={[t.mono, { fontSize: 13 }, color ? { color } : null]}>
+        /* Font and size only. Taking all of t.mono pulled its lineHeight of 18
+           into a line box of 22, and its muted colour into body text. A nested
+           span carrying its own line metric is what makes Android lay a block
+           out shorter than it paints. */
+        <Text key={k++} style={[{ fontFamily: fonts.mono, fontSize: 13 }, color ? { color } : null]}>
           {whole.slice(1, -1)}
         </Text>,
       );
@@ -281,6 +286,13 @@ function CodeBlock({ lang, body }: { lang: string; body: string }) {
 }
 
 const s = StyleSheet.create({
+  /* Android measures a text block from padded font metrics, which do not
+   * match the explicit lineHeight these styles set. On a line that mixes
+   * fonts - a bold run inside a paragraph - the two disagree and the block
+   * is laid out shorter than it draws, so the tail of a long answer paints
+   * over the timestamp and the actions beneath its own bubble. Measuring
+   * from the real metrics keeps it inside. */
+  flow: { includeFontPadding: false },
   item: { flexDirection: "row", gap: space.sm },
   bullet: { width: 18, textAlign: "right" },
   quote: { borderLeftWidth: 2, borderLeftColor: colors.line, paddingLeft: space.md },
