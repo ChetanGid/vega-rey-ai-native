@@ -8,7 +8,7 @@
       "developmentClient": true,
       "distribution": "internal",
       "env": {
-        "EXPO_PUBLIC_API_URL": "http://10.228.101.201:5100"
+        "EXPO_PUBLIC_API_URL": "https://vegarey.ai"
       },
       "android": {
         "buildType": "apk"
@@ -17,7 +17,7 @@
     "preview": {
       "distribution": "internal",
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://staging-api.vega-rey.example"
+        "EXPO_PUBLIC_API_URL": "https://vegarey.ai"
       },
       "android": {
         "buildType": "apk"
@@ -26,7 +26,7 @@
     "production": {
       "autoIncrement": true,
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://api.vega-rey.example"
+        "EXPO_PUBLIC_API_URL": "https://vegarey.ai"
       },
       "ios": {
         "simulator": false
@@ -50,8 +50,9 @@
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "PASTE_TUNNEL_URL_HERE"
-      }
+        "EXPO_PUBLIC_API_URL": "https://vegarey.ai"
+      },
+      "credentialsSource": "local"
     },
     "ios-sim": {
       "extends": "preview",
