@@ -17,7 +17,7 @@ import { Icon } from "../../src/components/Icon";
 import { CardList } from "../../src/components/Cards";
 import { Markdown } from "../../src/components/Markdown";
 import { AnswerActions } from "../../src/components/AnswerActions";
-import { Chip, chipRow, Sheet } from "../../src/components/Sheet";
+import { Chip, Sheet } from "../../src/components/Sheet";
 import { MentionStrip, useMentions, withMention } from "../../src/components/Mentions";
 import { Button, ErrorState, errorParts, Loading, OfflineBar, QueuedBar, Screen, UndoBar } from "../../src/components/ui";
 import { api, errorText, fmtTime, modelName, type Attachment, type Candidate, type Message } from "../../src/lib/api";
@@ -259,7 +259,7 @@ export default function ChatThread() {
             showsHorizontalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
             style={s.models}
-            contentContainerStyle={chipRow}
+            contentContainerStyle={s.modelsRow}
           >
             {chat.choices.map((c) => (
               <Chip
@@ -505,11 +505,21 @@ const s = StyleSheet.create({
    * the dock still reads as one surface rather than two stacked bars. */
   models: {
     flexGrow: 0,
-    paddingHorizontal: space.lg,
     paddingTop: space.sm,
     backgroundColor: colors.surface,
     borderTopWidth: hairline,
     borderTopColor: colors.line,
+  },
+  /* The padding belongs to the content, not to the frame. On the frame it
+   * clips the first and last chip against the edge instead of letting them
+   * scroll clear of it — which is why ChatGPT sat half off the screen. And
+   * no flexWrap: a wrapping row inside a horizontal scroller folds the
+   * chips onto a second line rather than extending past the edge. */
+  modelsRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space.sm,
+    paddingHorizontal: space.lg,
   },
   composer: {
     flexDirection: "row",

@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colors, hairline, radius, space, type as t } from "../theme";
@@ -45,12 +45,31 @@ export function Sheet({
             accessibilityLabel="Close"
             onPress={locked ? undefined : onClose}
           />
-          <KeyboardAvoidingView behavior="padding" style={s.lift} keyboardVerticalOffset={0}>
+          {/* paddingTop keeps a full-height sheet clear of the status bar;
+              without it a tall form ran under the clock. */}
+          <KeyboardAvoidingView
+            behavior="padding"
+            style={[s.lift, { paddingTop: insets.top + space.md }]}
+            keyboardVerticalOffset={0}
+          >
             <View style={[s.sheet, { paddingBottom: space.xl + insets.bottom }]}>
               <View style={s.grabber} />
               <Text style={t.h2}>{title}</Text>
               {subtitle ? <Text style={[t.small, { marginTop: 2 }]}>{subtitle}</Text> : null}
-              <View style={{ marginTop: space.lg }}>{children}</View>
+              {/* Scrolls, and shrinks before it overflows.
+                  The sheet is anchored to the bottom, so when the keyboard lifted
+                  a tall form the top of it went off the screen — including the
+                  field being typed into, with no way to scroll back to it.
+                  flexShrink lets the body give way instead of the sheet growing
+                  past the window. */}
+              <ScrollView
+                style={{ marginTop: space.lg, flexShrink: 1 }}
+                contentContainerStyle={{ paddingBottom: space.xs }}
+                keyboardShouldPersistTaps="handled"
+                showsVerticalScrollIndicator={false}
+              >
+                {children}
+              </ScrollView>
             </View>
           </KeyboardAvoidingView>
         </>
@@ -114,6 +133,8 @@ const s = StyleSheet.create({
   scrim: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: colors.scrim },
   lift: { flex: 1, justifyContent: "flex-end" },
   sheet: {
+    /* Never taller than the space the keyboard leaves. */
+    maxHeight: "100%",
     backgroundColor: colors.surface,
     borderTopWidth: 2,
     borderTopColor: colors.ink,
