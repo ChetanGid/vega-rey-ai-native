@@ -8,13 +8,21 @@ import { Icon } from "../../src/components/Icon";
 import { Mark } from "../../src/components/Mark";
 import { useAuth } from "../../src/lib/auth";
 import { errorText } from "../../src/lib/api";
-import { colors, fonts, space, type as t } from "../../src/theme";
+import { colors, fonts, hairline, space, type as t } from "../../src/theme";
 
 /* Screen 1 — Sign in. Drawn from the "Paper · the app" board.
  *
- * Vega Rey does not self-serve: an administrator issues the login. So there is
- * no "create account", no "forgot password" that goes anywhere, and the copy
- * says so rather than leaving a dead link.
+ * It used to say an administrator issues every login, and offered no way to
+ * make one, because that was true. It is not any more: /auth/signup takes a
+ * normal user or an organization and signs them straight in, so the door is
+ * here. "Forgotten your password?" goes to /(auth)/forgot, which covers both
+ * kinds of account — they have separate stores and separate reset routes, so
+ * that screen asks which rather than guessing.
+ *
+ * One form, three kinds of account. A freelancer types the same two things
+ * here — the server recognises the account and answers with the next step of
+ * their sign-in rather than a session, which is why submit() can end on
+ * another screen instead of in the app.
  *
  * The board also puts "or / Use Face ID" under the button. It is not here, and
  * deliberately: Face ID cannot sign you in, because there is nothing on the
@@ -37,8 +45,22 @@ export default function SignIn() {
     setBusy(true);
     setError(null);
     try {
-      await signIn(loginId.trim(), password);
+      const step = await signIn(loginId.trim(), password);
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      /* A freelancer's password is only the first half. The server says which
+         half is left: a code from an authenticator they already have, or the
+         enrolment they never finished. */
+      if (step?.step === "mfa") {
+        router.push({ pathname: "/(auth)/code", params: { mfaToken: step.mfaToken } });
+        return;
+      }
+      if (step?.step === "enroll") {
+        router.push({
+          pathname: "/(auth)/sign-up/authenticator",
+          params: { enrollToken: step.enrollToken, secret: step.secret, uri: step.otpauthUri },
+        });
+        return;
+      }
       /* Back to the gate, not straight to the tabs: it is the one place that
          knows whether this account still has someone else's password and
          whether this device has been offered Face ID. */
@@ -120,11 +142,22 @@ export default function SignIn() {
 
         <Button label="Sign in" loading={busy} disabled={!ready} onPress={() => void submit()} />
 
-        <View style={{ marginTop: "auto", paddingTop: space.xxl, alignItems: "center" }}>
-          <Text style={[t.small, { textAlign: "center" }]}>
-            Trouble signing in? Ask your workspace owner.
-          </Text>
-          <Text style={[t.label, { marginTop: space.sm }]}>Vega Rey</Text>
+        <View style={{ marginTop: "auto", paddingTop: space.xxl }}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: space.md }}>
+            <View style={{ flex: 1, height: hairline, backgroundColor: colors.line }} />
+            <Text style={t.label}>New here</Text>
+            <View style={{ flex: 1, height: hairline, backgroundColor: colors.line }} />
+          </View>
+          <View style={{ marginTop: space.lg }}>
+            <Button
+              variant="secondary"
+              label="Create an account"
+              onPress={() => router.push("/(auth)/sign-up")}
+            />
+          </View>
+          <View style={{ marginTop: space.sm }}>
+            <Button variant="quiet" label="Forgotten your password?" onPress={() => router.push("/(auth)/forgot")} />
+          </View>
         </View>
       </KeyboardAwareScrollView>
     </Screen>

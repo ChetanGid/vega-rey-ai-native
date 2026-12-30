@@ -34,6 +34,7 @@ import {
 import { keys } from "../../src/lib/query";
 import { pendingLines, pickFile } from "../../src/lib/tasks";
 import { useOnline } from "../../src/lib/useOnline";
+import { useAuth } from "../../src/lib/auth";
 import { colors, fonts, hairline, radius, space, type as t } from "../../src/theme";
 
 /* The task lifecycle — the "Paper · task lifecycle" board.
@@ -136,6 +137,8 @@ export default function TaskScreen() {
   /* The files, rating and ask panels write the task back the same way every
      action here does, so they are handed the same setter rather than their
      own copy of the cache rules. */
+  const { me } = useAuth();
+
   const onTask = (res: { task: TaskDetail }) => {
     qc.setQueryData(keys.task(id), res);
     refresh();
@@ -242,6 +245,29 @@ export default function TaskScreen() {
                 <Button variant="secondary" icon="swap" label="Reassign" onPress={() => setMoveOpen(true)} />
               </View>
             ) : null}
+          </View>
+        ) : null}
+
+        {/* Work that nobody here is going to do. The ticket form opens with
+            the task's title and brief already in it, and is still filled in
+            and sent by hand — the task itself is untouched either way. */}
+        {task.canManage && me?.pages?.freelance && task.status !== "COMPLETED" && task.status !== "CANCELLED" ? (
+          <View style={{ paddingHorizontal: space.lg, paddingBottom: space.md }}>
+            <Button
+              variant="quiet"
+              icon="briefcase"
+              label="Put it out to freelancers"
+              onPress={() =>
+                router.push({
+                  pathname: "/ticket/new",
+                  params: {
+                    title: task.title,
+                    ...(task.description ? { brief: task.description } : {}),
+                    ...(task.project?.id ? { project: task.project.id } : {}),
+                  },
+                })
+              }
+            />
           </View>
         ) : null}
 

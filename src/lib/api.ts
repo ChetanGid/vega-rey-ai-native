@@ -35,7 +35,7 @@ export interface Me {
   isLeader: boolean;
   isAccounts?: boolean;
   mustChangePassword: boolean;
-  pages: { chat: boolean; myWork: boolean; requests: boolean; organization: boolean; manageOrganization: boolean; tokens: boolean; vegaControl: boolean; agent?: boolean; routed?: boolean; projects?: boolean; tasks?: boolean; proposals?: boolean; userWallet?: boolean; approvals?: boolean; leaderDashboard?: boolean; monitoring?: boolean };
+  pages: { chat: boolean; myWork: boolean; requests: boolean; organization: boolean; manageOrganization: boolean; tokens: boolean; vegaControl: boolean; agent?: boolean; routed?: boolean; projects?: boolean; tasks?: boolean; proposals?: boolean; userWallet?: boolean; approvals?: boolean; leaderDashboard?: boolean; monitoring?: boolean; chatProjects?: boolean; mentions?: boolean; freelance?: boolean; freelancers?: boolean; payouts?: boolean };
 }
 
 export interface Choice { choice: ModelChoice; label: string; description: string; available: boolean; mentions: boolean; models: { id: string; label: string }[]; defaultModel?: string }
@@ -344,6 +344,343 @@ export interface UserWalletSummary {
   id: string; employeId: string; fullName: string; loginId: string; designation: string; companyName: string;
   currency: string; balance: number; status: "ACTIVE" | "FROZEN"; transactionCount: number; updatedAt: string;
 }
+/* ------------------------------------------------------------------ *
+ * Freelancer access
+ *
+ * Two audiences, two namespaces. The staff side is /freelancers on the
+ * ordinary /api/v1 router, so a leader manages outside people with the
+ * session they already hold. The freelancer's own app is
+ * /api/v1/freelancer/*, behind a separate login, and nothing under it is
+ * reachable with a staff token.
+ *
+ * Ported shape for shape from the web, as api.ts is meant to be.
+ * ------------------------------------------------------------------ */
+export type FreelancerStatus = "PENDING" | "APPROVED" | "SUSPENDED";
+export type InviteStatus = "OPEN" | "USED" | "REVOKED" | "EXPIRED";
+
+/** A ticket this person won, and where it sits. */
+export interface FreelancerWork {
+  ticketId: string;
+  title: string;
+  status: string;
+  project: { id: string; name: string } | null;
+  task: { id: string; title: string } | null;
+}
+
+export interface Freelancer {
+  id: string;
+  fullName: string;
+  email: string | null;
+  companyId: string;
+  status: FreelancerStatus;
+  bio: string | null;
+  skills: string[];
+  /** What they asked to work on. Read this before approving. */
+  requestedCategories: string[];
+  /** What they may bid on. Empty until someone approves them. */
+  categories: string[];
+  portfolioUrl: string | null;
+  phone: string | null;
+  headline: string | null;
+  location: string | null;
+  experienceYears: number | null;
+  languages: string[];
+  linkedinUrl: string | null;
+  githubUrl: string | null;
+  hourlyRate: number | null;
+  rateCurrency: string | null;
+  resume: { fileName: string; mime: string | null; size: number | null; uploadedAt: string | null } | null;
+  joinedVia: "INVITE" | "SIGNUP";
+  mfaEnabled: boolean;
+  agreement: { version: string | null; acceptedAt: string | null; current: boolean };
+  approvedBy: string | null;
+  approvedAt: string | null;
+  suspendedAt: string | null;
+  suspendedReason: string | null;
+  invitedBy: string | null;
+  lastSeenAt: string | null;
+  createdAt: string;
+  work: FreelancerWork[];
+}
+
+export interface FreelancerInvite {
+  id: string;
+  email: string;
+  fullName: string | null;
+  status: InviteStatus;
+  invitedBy: string | null;
+  expiresAt: string;
+  usedAt: string | null;
+  createdAt: string;
+}
+
+export type ListingStatus =
+  | "DRAFT"
+  | "OPEN"
+  | "BUDGET_PENDING"
+  | "AWARDED"
+  | "IN_PROGRESS"
+  | "SUBMITTED"
+  | "ACCEPTED"
+  | "PAID"
+  | "CANCELLED";
+
+export type BidStatus =
+  | "SUBMITTED"
+  | "SHORTLISTED"
+  | "PICKED"
+  | "AWARDED"
+  | "ACCEPTED"
+  | "REJECTED"
+  | "WITHDRAWN"
+  | "DECLINED";
+
+export type DeliveryStatus = "SUBMITTED" | "ACCEPTED" | "CHANGES_REQUESTED";
+
+/** What every ticket carries, in a list and on its own screen. */
+export interface TicketCore {
+  id: string;
+  title: string;
+  brief: string;
+  status: ListingStatus;
+  categories: string[];
+  budget: { min: number | null; max: number | null; currency: string; fixed: boolean };
+  dueAt: string | null;
+  /** The project the work belongs to. "Application" on the web. */
+  application: { id: string; name: string | null } | null;
+  openedAt: string | null;
+  closesAt: string | null;
+  createdAt: string;
+  /** The running task this ticket hires help for. */
+  parentTask: { id: string; title: string | null } | null;
+  /** Set when only one freelancer may see the ticket. */
+  assignedFreelancer: { id: string; fullName: string | null; declined: boolean; declineReason: string | null } | null;
+  /** Whoever is doing the work, once a bid was accepted. */
+  freelancer: { id: string; fullName: string | null } | null;
+  taskId: string;
+  taskStatus: string;
+  owner: string | null;
+  /** The owner was deactivated: nobody can review or pay until it is handed on. */
+  ownerLeft: boolean;
+}
+
+export interface Ticket extends TicketCore {
+  unansweredQuestions: number;
+}
+
+export interface TicketFile {
+  id: string;
+  name: string;
+  mime: string;
+  size: number;
+  /** Whether freelancers on the board may download it. */
+  shareable: boolean;
+  createdAt: string;
+}
+
+export interface TicketQuestion {
+  id: string;
+  freelancer: string | null;
+  question: string;
+  answer: string | null;
+  answeredBy: string | null;
+  answeredAt: string | null;
+  createdAt: string;
+}
+
+export interface TicketDetail extends TicketCore {
+  ownerId: string;
+  canManage: boolean;
+  cancelReason: string | null;
+  awardExpiresAt: string | null;
+  questions: TicketQuestion[];
+  files: TicketFile[];
+  declines: { freelancer: string | null; reason: string | null; createdAt: string }[];
+}
+
+/** One round of a negotiation: what we offered, or what they did. */
+export interface BidOffer {
+  id: string;
+  side: string;
+  by: string | null;
+  amount: number;
+  timelineDays: number;
+  message: string | null;
+  createdAt: string;
+}
+
+export interface Bid {
+  id: string;
+  freelancer: {
+    id: string;
+    fullName: string | null;
+    skills: string[];
+    portfolioUrl: string | null;
+    bio: string | null;
+    headline: string | null;
+    location: string | null;
+    hourlyRate: number | null;
+    rateCurrency: string | null;
+    /** Their record here: tickets paid, how many on time, the owners' average
+     *  stars. Optional on purpose: the bid *writes* (pick, shortlist, counter,
+     *  reject) answer with a leaner freelancer than the ticket itself does, and
+     *  a screen that assumes it is always there crashes the moment one of them
+     *  lands. Read it with `b.freelancer.record?.`, never bare. */
+    record?: { completed: number; onTime: number; rating: number | null };
+  };
+  amount: number | null;
+  currency: string;
+  timelineDays: number;
+  plan: string;
+  status: BidStatus;
+  pickedBy: string | null;
+  pickedAt: string | null;
+  approval: { status: string; approver: string | null; note: string | null; decidedAt: string | null } | null;
+  offers: BidOffer[];
+  createdAt: string;
+}
+
+export interface Delivery {
+  id: string;
+  version: number;
+  note: string;
+  links: string[];
+  status: DeliveryStatus;
+  reviewNote: string | null;
+  reviewedBy: string | null;
+  reviewedAt: string | null;
+  files: { id: string; name: string; mime: string; size: number }[];
+  createdAt: string;
+}
+
+/** Everything one ticket's screen needs, in a single request. */
+export interface TicketView {
+  ticket: TicketDetail;
+  canPick: boolean;
+  bids: Bid[];
+  deliveries: Delivery[];
+  revisionsLeft: number;
+}
+
+/** A pick above the agreed budget, waiting for someone to sign it off. */
+export interface BudgetApproval {
+  id: string;
+  bidId: string;
+  status: "PENDING" | "APPROVED" | "REJECTED" | "CANCELLED";
+  reason: string | null;
+  note: string | null;
+  approver: string | null;
+  decidedAt: string | null;
+  createdAt: string;
+  ticket: {
+    id: string;
+    title: string;
+    brief: string;
+    budget: { min: number | null; max: number | null; currency: string };
+    dueAt: string | null;
+    owner: string | null;
+  };
+  bid: {
+    amount: number;
+    currency: string;
+    timelineDays: number;
+    plan: string;
+    freelancer: string | null;
+    pickedBy: string | null;
+    offers: number;
+  };
+}
+
+/** What this company has paid for work like this before. Null without categories. */
+export interface BudgetHint {
+  count: number;
+  low: number | null;
+  typical: number | null;
+  high: number | null;
+  typicalDays: number | null;
+}
+
+export type WithdrawalStatus = "REQUESTED" | "PAID" | "REJECTED" | "CANCELLED";
+
+/**
+ * A freelancer asking for money out, as Accounts sees it.
+ *
+ * The bank details are decrypted for the row only while it is still
+ * REQUESTED; once it is handled the server hands back the last four digits
+ * and nothing else, which is why `payout` is the looser shape.
+ */
+export interface Withdrawal {
+  id: string;
+  person: { id: string; fullName: string | null; email: string | null };
+  amount: number;
+  currency: string;
+  status: WithdrawalStatus;
+  payout: {
+    method: "BANK" | "UPI";
+    name: string;
+    accountNumber?: string;
+    ifsc?: string;
+    upi?: string;
+  };
+  /** The bank's reference for the transfer (a UTR), once it is paid. */
+  reference: string | null;
+  note: string | null;
+  receipt: { name: string; mime: string } | null;
+  processedBy: string | null;
+  processedAt: string | null;
+  createdAt: string;
+}
+
+/** A project of chats: a name, instructions every chat inside it follows,
+ *  and the chats themselves. Not the same thing as a work Project — that one
+ *  has members, tasks and a budget. This one only groups conversations. */
+export interface ChatProject {
+  id: string;
+  name: string;
+  description: string | null;
+  instructions: string | null;
+  chats: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** One line of a company's org sheet. A SEAT is a position the sheet names,
+ *  filled or not; an ACCOUNT is somebody who signs in. The two are listed
+ *  together because the question people have is "who is in this company",
+ *  and half the answer is in each. */
+export interface OrgMember {
+  id: string;
+  kind: "SEAT" | "ACCOUNT";
+  name: string | null;
+  isAssigned: boolean;
+  title: string;
+  departmentId: string | null;
+  subDepartmentId: string | null;
+  /** Appointed, To confirm, To hire, Open or Agent; null for an account with no position. */
+  status: string | null;
+  level: string | null;
+  reportsTo: string | null;
+  engagement: string | null;
+  isAi: boolean | null;
+  note: string | null;
+  account: { id: string; loginId: string; fullName: string; designationName: string; canOpen: boolean } | null;
+}
+
+export interface CompanyMembers {
+  company: { id: string; name: string; isActive: boolean; industry: { id: string; name: string } };
+  canManage: boolean;
+  departments: { id: string; name: string; parentId: string | null }[];
+  members: OrgMember[];
+}
+
+/** The fixed vocabulary a ticket and a freelancer are matched on. */
+export interface FreelanceCatalog {
+  categories: { id: string; label: string }[];
+  currencies: string[];
+  rateCurrencies: string[];
+  agreement: { version: string; title: string; sections: { heading: string; body: string }[] };
+}
+
 export interface Company { id: string; name: string; industryId: string; industryName: string; ownerName?: string | null; country?: string | null; plan?: string | null; isActive: boolean; departmentCount: number; employeCount: number; canManage: boolean }
 export interface Dept {
   id: string; companyId: string; parentId: string | null; parentName: string | null; level: "DEPARTMENT" | "SUB_DEPARTMENT"; name: string; isActive: boolean;
@@ -402,11 +739,248 @@ function authHeaders(): Record<string, string> {
   return token ? { Authorization: `Bearer ${token}` } : {};
 }
 
+/* ── Creating an account ────────────────────────────────────────────────── *
+ *
+ * Two kinds, one endpoint. The server's zod schema is the contract:
+ * accounts.routes.ts takes kind PERSONAL or ORGANIZATION, and reads
+ * organizationName, field and customField only for the second.
+ * ------------------------------------------------------------------------ */
+
+export type AccountKind = "PERSONAL" | "ORGANIZATION";
+
+/** A field an organization can say it works in. `recommendations` is what the
+ *  onboarding offers afterwards; the sign-up form needs only key and label. */
+export type OrgField = { key: string; label: string; recommendations: string[] };
+
+export type AccountOptions = {
+  workKinds: { key: string; label: string; hint: string }[];
+  fields: OrgField[];
+  signupOpen: boolean;
+};
+
+/** What the account is for, so answers can fit it. Filled in after signing
+ *  up, and skippable: `onboarded` goes true either way, which is how the app
+ *  knows not to ask again. */
+export type AccountProfile = {
+  kind: AccountKind;
+  usage: "work" | "general" | null;
+  workKind: string | null;
+  fields: string[];
+  focusAreas: string[];
+  onboarded: boolean;
+};
+
+export type SignupBody = {
+  kind: AccountKind;
+  fullName: string;
+  email: string;
+  phone?: string;
+  password: string;
+  organizationName?: string;
+  /** One of AccountOptions.fields[].key. An organization must send either
+   *  this or customField — the server refuses one with neither. */
+  field?: string;
+  /** A field of their own, in their words, when none of the list fits. */
+  customField?: string;
+};
+
+/* ── A freelancer's own account ─────────────────────────────────────────── *
+ *
+ * Their own endpoints, under /freelancer, and their own two-step way in: the
+ * account is made first and is unusable until an authenticator is enrolled.
+ * The server will not start a session before that step, which is why signing
+ * up answers with an enrollment rather than a token.
+ * ------------------------------------------------------------------------ */
+
+export type FreelancerSignupBody = { fullName: string; email: string; phone: string; password: string };
+
+/** Everything a freelancer may change about themselves. Every field optional:
+ *  the server takes a patch, so a screen sends only what it owns and two
+ *  screens editing one account never overwrite each other's fields. */
+/** What the server read out of a résumé, for the freelancer to check and
+ *  apply. Nothing here is saved by the upload: `extractResume()` runs on the
+ *  text and hands the findings back, and it is the PATCH that follows which
+ *  decides what sticks. Anything it could not find comes back null. */
+export interface ResumeFields {
+  fullName: string | null;
+  email: string | null;
+  phone: string | null;
+  headline: string | null;
+  location: string | null;
+  experienceYears: number | null;
+  skills: string[];
+  /** Work category ids — match them against the catalog for their names. */
+  categories: string[];
+  languages: string[];
+  linkedinUrl: string | null;
+  githubUrl: string | null;
+  portfolioUrl: string | null;
+  bio: string | null;
+}
+
+export type FreelancerProfileBody = {
+  fullName?: string;
+  headline?: string | null;
+  bio?: string | null;
+  location?: string | null;
+  phone?: string;
+  experienceYears?: number | null;
+  languages?: string[];
+  skills?: string[];
+  requestedCategories?: string[];
+  portfolioUrl?: string | null;
+  linkedinUrl?: string | null;
+  githubUrl?: string | null;
+  /** The server refuses one without the other, and refuses to approve an
+   *  account that has neither. */
+  hourlyRate?: number;
+  rateCurrency?: string;
+};
+
+/** What signing up answers with. `secret` is the authenticator's own secret,
+ *  to be typed in by hand; `otpauthUri` is the same thing as a link the
+ *  authenticator app can take directly. */
+export type EnrollStep = { step: "enroll"; enrollToken: string; secret: string; otpauthUri: string };
+
+/** A freelancer who already has an authenticator: the code comes next. */
+export type MfaStep = { step: "mfa"; mfaToken: string };
+
+/** What a freelancer gets instead of a session, from either sign-in door. */
+export type SignInStep = MfaStep | EnrollStep;
+
+/** The freelancer reading their own account: the staff DTO, plus whose
+ *  company they signed up under and whether the ticket board is open to them. */
+export type FreelancerMe = Freelancer & { company: string | null; boardOpen: boolean };
+
+/* ── The freelancer's own side: board, bids, wallet ─────────────────────── *
+ *
+ * Deliberately not the staff types above. A freelancer sees a reduced ticket
+ * (no bids but their own, no internal approval steps) and the server says so
+ * in the shape: PICKED comes back as UNDER_REVIEW, SHORTLISTED as SUBMITTED,
+ * because which rung of a team's ladder a bid sits on is the team's business.
+ * ------------------------------------------------------------------------ */
+
+/** A ticket as the board shows it. `forYou` means it was offered to nobody else. */
+export type BoardTicket = TicketCore & { forYou: boolean };
+
+export type Board = {
+  tickets: BoardTicket[];
+  /** Each open ticket's project. "Application" on the web. */
+  applications: { id: string; name: string | null }[];
+  /** What this freelancer was approved for — the board is already filtered to it. */
+  categories: string[];
+};
+
+export type Offer = { id: string; side: "FREELANCER" | "TEAM"; amount: number; timelineDays: number; message: string | null; createdAt: string };
+
+/** My bid on one ticket. */
+export interface MyBid {
+  id: string;
+  listingId: string;
+  amount: number;
+  currency: string;
+  timelineDays: number;
+  plan: string;
+  status: string;
+  /** The team's last word, when it was theirs. Answer it or let it stand. */
+  counterOffer: { amount: number; timelineDays: number; message: string | null; createdAt: string } | null;
+  /** Set only while the ticket is yours to take, and only until it expires. */
+  award: { expiresAt: string | null } | null;
+  offers: Offer[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** The same, on the "My bids" list, which carries the ticket's name with it. */
+export type MyBidListed = MyBid & { title: string; listingStatus: string };
+
+export type FreelancerTicket = TicketCore & {
+  forYou: boolean;
+  files: { id: string; name: string; mime: string | null; size: number | null }[];
+  /** Only the questions I asked, with their answers. Never anyone else's. */
+  questions: { id: string; question: string; answer: string | null; answeredAt: string | null; createdAt: string }[];
+  /** What the work is part of — only once I have accepted the award. */
+  context: { project: { name: string; description: string | null } | null; task: { title: string; description: string | null; status: string; dueAt: string | null } | null } | null;
+};
+
+/** A file uploaded towards a delivery but not handed in yet. Nobody on the
+ *  team can see one until the delivery that carries it is sent. */
+export interface WorkFile {
+  id: string;
+  name: string;
+  mime: string;
+  size: number;
+}
+
+/** The freelancer's side of one ticket: what they have handed in, what is
+ *  staged to hand in next, and how many more times the team may ask for
+ *  changes. Null until the ticket is theirs.
+ *
+ *  Not `FreelancerWork` above, which is the team's view — a ticket somebody
+ *  won, listed on their card. This one is the person's own. */
+export interface MyWork {
+  deliveries: Delivery[];
+  pendingFiles: WorkFile[];
+  revisionsLeft: number;
+}
+
+export type FreelancerTicketView = { ticket: FreelancerTicket; bid: MyBid | null; work: MyWork | null };
+
+export interface WalletTxn {
+  id: string;
+  type: string;
+  amount: number;
+  balanceAfter: number;
+  note: string | null;
+  ticket: { id: string; title: string } | null;
+  createdAt: string;
+}
+
+export interface MyWithdrawal {
+  id: string;
+  amount: number;
+  status: WithdrawalStatus;
+  reference: string | null;
+  note: string | null;
+  hasReceipt: boolean;
+  receipt: { name: string; mime: string } | null;
+  processedAt: string | null;
+  createdAt: string;
+}
+
+export type OtpChannel = "EMAIL" | "SMS";
+
+/** Where payouts go, on the way in. What comes back is masked instead: the
+ *  server never sends a whole account number back, not even to its owner. */
+export type PayoutDetails =
+  | { method: "BANK"; name: string; accountNumber: string; ifsc: string }
+  | { method: "UPI"; name: string; upi: string };
+
+/** A freelancer's money. Not the staff `Wallet` above, which counts an
+ *  organization's tokens: this one is rupees someone has earned. */
+export interface FreelancerWallet {
+  balance: number;
+  currency: string;
+  minWithdrawal: number;
+  /** Masked: the last four digits only, and never the whole account. */
+  payout: { method: string; name: string; account: string | null; ifsc: string | null; upi: string | null; updatedAt: string | null; holdUntil: string | null } | null;
+  transactions: WalletTxn[];
+  withdrawals: MyWithdrawal[];
+}
+
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
   let res: Response;
   try {
     res = await fetch(`${API_ROOT}${path}`, {
       ...init,
+      /* Staff ride on the bearer above. A freelancer has no bearer to ride on:
+         their sign-in ends with the token in a cookie and not in the body, so
+         the session is the cookie. React Native keeps one in the platform's own
+         store and sends it without being asked; this line is what makes the
+         same code work in a browser, where the request is cross-origin and the
+         cookie is dropped unless it is asked for. The server allows it
+         (app.ts: `cors({ ..., credentials: true })`). */
+      credentials: "include",
       headers: { "Content-Type": "application/json", ...authHeaders(), ...init?.headers },
     });
   } catch {
@@ -442,8 +1016,25 @@ export const api = {
   /** `token` is the one addition to the web shape. The backend already returns
    *  it alongside the cookie (auth.routes.ts: `res.json(ok({ token, me }))`);
    *  the web client simply ignores it and lets the cookie do the work. */
-  login: (loginId: string, password: string) => call<{ me: Me; token: string }>("/auth/login", post({ loginId, password })),
+  /** One door, two kinds of account. A staff login answers with a session; a
+   *  freelancer's is recognised and handed back as the next step of their own
+   *  sign-in instead (auth.service.ts: `return { freelancer: ... }`). */
+  login: (loginId: string, password: string) =>
+    call<{ me: Me; token: string } | { freelancer: SignInStep }>("/auth/login", post({ loginId, password })),
   logout: () => call("/auth/logout", post()),
+
+  /** The choices on the sign-up form. `signupOpen` is the server's own
+   *  switch (accounts.service.ts refuses every signup when it is off), so the
+   *  form reads it rather than letting someone fill in four fields and be
+   *  turned away at the end. */
+  myAccount: () => call<{ profile: AccountProfile | null; options: AccountOptions }>("/me/account"),
+  updateAccount: (body: { usage?: "work" | "general" | null; workKind?: string | null; fields?: string[]; focusAreas?: string[]; skip?: boolean }) =>
+    call<{ profile: AccountProfile; options: AccountOptions }>("/me/account", send("PUT", body)),
+  accountOptions: () => call<AccountOptions>("/auth/account-options"),
+
+  /** Creating an account signs you in: the server starts the session itself
+   *  and answers 201 with the same `{ token, me }` pair as /auth/login. */
+  signup: (body: SignupBody) => call<{ me: Me; token: string }>("/auth/signup", post(body)),
   me: () => call<{ me: Me }>("/me"),
   changePassword: (currentPassword: string, newPassword: string) => call("/me/password", post({ currentPassword, newPassword })),
   models: () => call<{ choices: Choice[]; default: ModelChoice }>("/models"),
@@ -538,6 +1129,18 @@ export const api = {
   addCompany: (industryId: string, name: string, ownerId?: string, ministerIds?: string[]) =>
     call("/org/companies", post({ industryId, name, ...(ownerId && { ownerId }), ...(ministerIds?.length ? { ministerIds } : {}) })),
   updateCompany: (id: string, body: { name?: string; isActive?: boolean }) => call(`/org/companies/${id}`, send("PATCH", body)),
+  /* Chats grouped into a project, each project carrying instructions that
+     every chat inside it follows. */
+  chatProjects: () => call<{ projects: ChatProject[] }>("/chat-projects"),
+  chatProject: (id: string) =>
+    call<{ project: ChatProject; chats: { id: string; title: string; updatedAt: string }[] }>(`/chat-projects/${id}`),
+  createChatProject: (body: { name: string; description?: string; instructions?: string }) =>
+    call<{ project: ChatProject }>("/chat-projects", post(body)),
+  updateChatProject: (id: string, body: { name?: string; description?: string | null; instructions?: string | null }) =>
+    call<{ project: ChatProject }>(`/chat-projects/${id}`, send("PATCH", body)),
+  deleteChatProject: (id: string) => call<{ deleted: boolean }>(`/chat-projects/${id}`, send("DELETE")),
+
+  companyMembers: (companyId: string) => call<CompanyMembers>(`/org/companies/${companyId}/members`),
   structure: (companyId: string) => call<Structure>(`/org/companies/${companyId}/structure`),
   /** All 47 at once, flat, each carrying parentId, level and its wallet. */
   allDepartments: () => call<{ departments: Dept[] }>("/org/departments"),
@@ -654,6 +1257,237 @@ export const api = {
   verifyProposal: (id: string, body: { approved: boolean; verificationNotes?: string }) => call<{ proposal: Proposal; walletBalance: number | null }>(`/proposals/${id}/verify`, post(body)),
   myWallet: () => call<{ wallet: UserWalletInfo; transactions: UserWalletTransaction[] }>("/user-wallets/me"),
   allUserWallets: () => call<{ wallets: UserWalletSummary[] }>("/user-wallets"),
+
+  /* Freelancers, our side of it. Every one of these is a flat 403 without a
+     reach that leads something, which is what me.pages.freelancers reports,
+     so the row into the screen is gated on that same flag. */
+  freelanceCatalog: () => call<FreelanceCatalog>("/freelancer/catalog"),
+
+  /* A freelancer signing themselves up. Nothing here needs a session, and
+     none of it touches the staff endpoints above. */
+
+  /** Makes the account. Answers with the authenticator to set up, not a
+     session: the account cannot be used until that is done. */
+  /* Forgotten passwords. The two kinds of account have their own doors and
+     their own stores, so there is no one call that covers both: the screen
+     asks which, rather than guessing and sending a code to nobody.
+
+     Both answer with an otpId rather than anything secret, and the code goes
+     to the address or number already on the account. */
+  forgotPassword: (login: string, channel: "EMAIL" | "SMS") =>
+    call<{ otpId: string; sentTo: string | null; expiresAt: string }>("/auth/forgot-password", post({ login, channel })),
+  resetPassword: (otpId: string, code: string, password: string) =>
+    call<{ reset: boolean }>("/auth/reset-password", post({ otpId, code, password })),
+  freelancerForgot: (login: string, channel: "EMAIL" | "SMS") =>
+    call<{ otpId: string; sentTo: string | null; expiresAt: string }>("/freelancer/auth/forgot", post({ login, channel })),
+  freelancerReset: (otpId: string, code: string, password: string) =>
+    call<{ reset: boolean }>("/freelancer/auth/reset", post({ otpId, code, password })),
+
+  /** An invite, read before it is taken up: who it is for and from which
+   *  company, so nobody makes an account without knowing whose it is. */
+  inviteInfo: (token: string) =>
+    call<{ email: string; fullName: string | null; company: string; expiresAt: string }>(`/freelancer/invites/${token}`),
+  /** Takes the invite and makes the account. Answers like a sign-up does:
+   *  the next step is the authenticator. */
+  acceptInvite: (token: string, body: { fullName: string; password: string }) =>
+    call<EnrollStep>(`/freelancer/invites/${token}/accept`, post(body)),
+
+  freelancerSignup: (body: FreelancerSignupBody) => call<EnrollStep>("/freelancer/auth/signup", post(body)),
+
+  /** Turns the authenticator on, which starts the session.
+   *
+   *  The token is set as a cookie and is NOT in the body — unlike
+   *  /auth/login and /auth/signup, which hand it over as well
+   *  (accounts.routes.ts: `res.json(ok({ me }))`, having just called
+   *  setCookie). React Native's fetch keeps cookies in the platform's own
+   *  store and sends them back, so the session works; what the app cannot do
+   *  is put a bearer in the keychain the way it does for staff. */
+  freelancerEnroll: (enrollToken: string, code: string) =>
+    call<{ me: FreelancerMe }>("/freelancer/auth/enroll", post({ enrollToken, code })),
+
+  /** The freelancer's own account, by the session the enrolment started. */
+  /** Their sign-in, step one. Answers with the code to ask for — or, for an
+   *  account that never finished setting up, the authenticator to enrol. */
+  freelancerLogin: (login: string, password: string) =>
+    call<SignInStep>("/freelancer/auth/login", post({ login, password })),
+
+  /** The code. Starts the session; the token is a cookie, as with enrol. */
+  freelancerMfa: (mfaToken: string, code: string) =>
+    call<{ me: FreelancerMe }>("/freelancer/auth/mfa", post({ mfaToken, code })),
+
+  freelancerMe: () => call<{ me: FreelancerMe }>("/freelancer/me"),
+
+  /** A patch, not a put: send the fields this screen owns and nothing else. */
+  freelancerUpdateProfile: (body: FreelancerProfileBody) =>
+    call<{ me: FreelancerMe }>("/freelancer/me", send("PATCH", body)),
+
+  /** The résumé, as base64 in JSON. Up to 5 MB — the server says so in
+   *  its own words if it is bigger. */
+  /* It answers with two things, not one. `me` is the account with the file
+     now on it; `extracted` is what the server read out of the text — name,
+     mobile, skills, links, the lot. That second half is the whole point of
+     the upload for the person doing it, and it is offered, never applied:
+     the server saves none of it. */
+  freelancerUploadResume: (fileName: string, data: string) =>
+    call<{ me: FreelancerMe; extracted: ResumeFields }>("/freelancer/me/resume", post({ fileName, data })),
+
+  freelancerChangePassword: (currentPassword: string, newPassword: string) =>
+    call("/freelancer/me/password", post({ currentPassword, newPassword })),
+
+  /** Accepting the current version. A new version asks again, and until it is
+   *  accepted a leader cannot approve the account. */
+  freelancerAcceptAgreement: (version: string) => call("/freelancer/me/agreement", post({ version })),
+
+  /** Needs a live code from the authenticator, because a new set makes every
+   *  old one useless. Shown once and never again. */
+  freelancerBackupCodes: (code: string) => call<{ codes: string[] }>("/freelancer/me/backup-codes", post({ code })),
+  freelancerLogout: () => call("/freelancer/auth/logout", post()),
+
+  /* The board and everything behind it. Every one of these needs an approved
+     freelancer — the server gates /tickets and /bids on it
+     (freelance.routes.ts: `r.use(['/tickets', '/bids'], requireApprovedFreelancer)`).
+     The wallet does not: money already earned stays reachable even while an
+     account is stopped. */
+  freelancerBoard: (q: { category?: string; projectId?: string; q?: string; minBudget?: string } = {}) =>
+    call<Board>(`/freelancer/tickets${qs(q)}`),
+  freelancerTicket: (id: string) => call<FreelancerTicketView>(`/freelancer/tickets/${id}`),
+  freelancerMyBids: () => call<{ bids: MyBidListed[] }>("/freelancer/bids"),
+
+  /** Plan is required and must be ten characters or more: a bare number is
+   *  not a bid, and the server says so rather than taking it. */
+  freelancerBid: (id: string, body: { amount: number; timelineDays: number; plan: string }) =>
+    call<{ bid: MyBid }>(`/freelancer/tickets/${id}/bid`, post(body)),
+  freelancerReviseBid: (id: string, body: { amount: number; timelineDays: number; plan?: string; message?: string }) =>
+    call<{ bid: MyBid }>(`/freelancer/tickets/${id}/bid`, send("PATCH", body)),
+  freelancerAcceptCounter: (id: string) => call<{ bid: MyBid }>(`/freelancer/tickets/${id}/bid/accept-counter`, post()),
+  freelancerWithdrawBid: (id: string) => call<{ bid: MyBid }>(`/freelancer/tickets/${id}/bid/withdraw`, post()),
+
+  /** Take the ticket, or hand it back. There is a clock on it either way. */
+  freelancerAward: (id: string, accept: boolean, reason?: string) =>
+    call(`/freelancer/tickets/${id}/award`, post({ accept, ...(reason && { reason }) })),
+  freelancerAsk: (id: string, question: string) => call(`/freelancer/tickets/${id}/questions`, post({ question })),
+
+  /* Handing the work in, and the staging that comes before it.
+     Files go up one at a time to `delivery/files` as raw bytes (see
+     uploadDeliveryFile below) and sit there, seen by nobody, until a delivery
+     names them. So the order is always: upload, then deliver with their ids. */
+
+  /** Hand in what is staged. `note` is what the team reads first; `links` must
+   *  each start with http:// or https://; `fileIds` are the pending files to
+   *  send, which is usually all of them. */
+  freelancerDeliver: (id: string, body: { note: string; links: string[]; fileIds: string[] }) =>
+    call<{ work: MyWork }>(`/freelancer/tickets/${id}/deliveries`, post(body)),
+  /** Take a staged file back off. Nothing handed in can be removed this way. */
+  freelancerRemoveWorkFile: (id: string, fileId: string) =>
+    call<{ work: MyWork }>(`/freelancer/tickets/${id}/delivery/files/${fileId}`, { method: "DELETE" }),
+  /** Give the ticket up. Unpaid, and it goes back on the board for someone
+   *  else — the server does not undo this, so the screen asks twice. */
+  freelancerDropWork: (id: string, reason: string) =>
+    call(`/freelancer/tickets/${id}/drop`, post({ reason })),
+
+  freelancerWallet: () => call<{ wallet: FreelancerWallet }>("/freelancer/wallet"),
+
+  /* Where the money goes, in two steps.
+   *
+   * Nothing is saved by the first call: it only sends a code. The details ride
+   * along with it and the server holds them against the otpId, so the second
+   * call carries no account number at all — which is why a wrong code loses
+   * the whole attempt rather than half-saving it.
+   *
+   * `devCode` comes back only on a deployment with no mail or SMS set up; it
+   * is the code itself, so it is shown and never logged. */
+  freelancerPayoutCode: (body: PayoutDetails & { channel: OtpChannel }) =>
+    call<{ otpId: string; sentTo: string | null; devCode?: string; expiresAt?: string }>(
+      "/freelancer/me/payout/otp",
+      post(body),
+    ),
+  /** The code, and with it the details the first call put aside. Answers with
+   *  the wallet, whose payout block is masked as ever. */
+  freelancerSetPayout: (otpId: string, code: string) =>
+    call<{ wallet: FreelancerWallet }>("/freelancer/me/payout", send("PUT", { otpId, code })),
+  freelancerWithdraw: (amount: number) => call(`/freelancer/wallet/withdrawals`, post({ amount })),
+  freelancerCancelWithdrawal: (id: string) => call(`/freelancer/wallet/withdrawals/${id}/cancel`, post()),
+  freelancers: (status?: FreelancerStatus) => call<{ freelancers: Freelancer[] }>(`/freelancers${qs({ status })}`),
+  freelancerDetail: (id: string) => call<{ freelancer: Freelancer }>(`/freelancers/${id}`),
+  /** At least one category, or the server refuses: an approval with nothing to bid on is not one. */
+  approveFreelancer: (id: string, categories: string[]) =>
+    call<{ freelancer: Freelancer }>(`/freelancers/${id}/approve`, post({ categories })),
+  setFreelancerCategories: (id: string, categories: string[]) =>
+    call<{ freelancer: Freelancer }>(`/freelancers/${id}/categories`, send("PUT", { categories })),
+  /** Keeps their history, hides their open bids, and takes back an award they had not accepted. */
+  suspendFreelancer: (id: string, reason: string) =>
+    call<{ freelancer: Freelancer }>(`/freelancers/${id}/suspend`, post({ reason })),
+  reinstateFreelancer: (id: string) => call<{ freelancer: Freelancer }>(`/freelancers/${id}/reinstate`, post({})),
+  freelancerInvites: () => call<{ invites: FreelancerInvite[] }>("/freelancers/invites"),
+  /** Answers with the link to pass on: the server stores the invite, it does not send the mail. */
+  inviteFreelancer: (email: string, fullName?: string) =>
+    call<{ invite: FreelancerInvite; link: string }>(
+      "/freelancers/invites",
+      post({ email, ...(fullName?.trim() ? { fullName: fullName.trim() } : {}) }),
+    ),
+  revokeFreelancerInvite: (id: string) => call<{ invite: FreelancerInvite }>(`/freelancers/invites/${id}/revoke`, post({})),
+
+  /* Payouts. The Founder and Accounts only — everyone else gets a 403, which
+     me.pages.payouts reports ahead of time. Every write answers with the
+     waiting queue as it now stands, so one call both acts and refreshes. */
+  payouts: (status?: WithdrawalStatus) => call<{ withdrawals: Withdrawal[] }>(`/payouts${qs({ status })}`),
+  payoutCount: () => call<{ count: number }>("/payouts/count"),
+  /** The UTR read off a receipt image, to fill the reference. Saves nothing. */
+  readReceipt: (fileName: string, data: string) =>
+    call<{ utr: string | null; reason?: string }>("/payouts/receipt/read", post({ fileName, data })),
+  markPayoutPaid: (id: string, body: { reference: string; note?: string; receipt: { fileName: string; data: string } }) =>
+    call<{ withdrawals: Withdrawal[] }>(`/payouts/${id}/paid`, post(body)),
+  /** Could not be paid: the amount goes back to the freelancer's wallet. */
+  rejectPayout: (id: string, note: string) => call<{ withdrawals: Withdrawal[] }>(`/payouts/${id}/reject`, post({ note })),
+
+  /* Tickets and bids, our side. Gated on me.pages.freelance; every write
+     answers with the part of the screen it changed, so one call acts and
+     refreshes. */
+  tickets: (status?: ListingStatus) => call<{ tickets: Ticket[] }>(`/freelance/tickets${qs({ status })}`),
+  /** The ticket, its bids and its deliveries in one request, as the web does it. */
+  ticket: (id: string) => call<TicketView>(`/freelance/tickets/${id}`),
+  createTicket: (body: Record<string, unknown>) => call<{ ticket: TicketDetail }>("/freelance/tickets", post(body)),
+  /** The model writes the brief from the title, and suggests categories when
+   *  none are picked yet. Nothing is saved: it answers with a draft to put in
+   *  the field, which is still edited and sent by hand. */
+  draftBrief: (body: { title: string; notes?: string; projectId?: string | null }) =>
+    call<{ draft: { brief: string; categories: string[] } }>("/freelance/tickets/draft-brief", post(body)),
+  ticketFromTask: (taskId: string, body: Record<string, unknown>) =>
+    call<{ ticket: TicketDetail }>(`/freelance/tasks/${taskId}/ticket`, post(body)),
+  updateTicket: (id: string, body: Record<string, unknown>) =>
+    call<{ ticket: TicketDetail }>(`/freelance/tickets/${id}`, send("PATCH", body)),
+  openTicket: (id: string) => call<{ ticket: TicketDetail }>(`/freelance/tickets/${id}/open`, post({})),
+  unpublishTicket: (id: string) => call<{ ticket: TicketDetail }>(`/freelance/tickets/${id}/unpublish`, post({})),
+  cancelTicket: (id: string, reason: string) => call<{ ticket: TicketDetail }>(`/freelance/tickets/${id}/cancel`, post({ reason })),
+  answerTicketQuestion: (id: string, questionId: string, answer: string) =>
+    call<{ ticket: TicketDetail }>(`/freelance/tickets/${id}/questions/${questionId}/answer`, post({ answer })),
+  /** Whether freelancers on the board may download one of our files. */
+  shareTicketFile: (id: string, fileId: string, shareable: boolean) =>
+    call<{ ticket: TicketDetail }>(`/freelance/tickets/${id}/files/${fileId}/shareable`, send("PUT", { shareable })),
+  shortlistBid: (bidId: string, on: boolean) =>
+    call<{ canPick: boolean; bids: Bid[] }>(`/freelance/bids/${bidId}/shortlist`, post({ on })),
+  counterBid: (bidId: string, body: { amount: number; timelineDays: number; message?: string }) =>
+    call<{ canPick: boolean; bids: Bid[] }>(`/freelance/bids/${bidId}/counter`, post(body)),
+  rejectBid: (bidId: string, note?: string) =>
+    call<{ canPick: boolean; bids: Bid[] }>(`/freelance/bids/${bidId}/reject`, post(note?.trim() ? { note: note.trim() } : {})),
+  /** Picking above the agreed budget sends it to BUDGET approvals first. */
+  pickBid: (bidId: string) => call<{ canPick: boolean; bids: Bid[] }>(`/freelance/bids/${bidId}/pick`, post({})),
+  budgetApprovals: (filter: "pending" | "decided" | "all" = "pending") =>
+    call<{ approvals: BudgetApproval[] }>(`/freelance/approvals${qs({ filter })}`),
+  budgetApprovalCount: () => call<{ count: number }>("/freelance/approvals/count"),
+  decideBudget: (id: string, approve: boolean, note?: string) =>
+    call<{ approval: BudgetApproval }>(`/freelance/approvals/${id}/decide`, post({ approve, ...(note?.trim() ? { note: note.trim() } : {}) })),
+  reviewDelivery: (ticketId: string, deliveryId: string, body: { accept: boolean; note?: string; stars?: number }) =>
+    call<{ deliveries: Delivery[]; revisionsLeft: number }>(`/freelance/tickets/${ticketId}/deliveries/${deliveryId}/review`, post(body)),
+  ticketOwnerCandidates: (id: string) =>
+    call<{ people: { id: string; fullName: string; designation: string }[] }>(`/freelance/tickets/${id}/owner-candidates`),
+  setTicketOwner: (id: string, employeId: string) =>
+    call<{ ticket: TicketDetail }>(`/freelance/tickets/${id}/owner`, send("PUT", { employeId })),
+  /** What this company has paid for work in these categories, over the last year. */
+  budgetHint: (categories: string[]) =>
+    call<{ hint: BudgetHint | null }>(`/freelance/budget-hint?${categories.map((c) => `categories=${encodeURIComponent(c)}`).join("&")}`),
+  freelancerOptions: () =>
+    call<{ freelancers: { id: string; fullName: string; categories: string[] }[] }>("/freelance/freelancer-options"),
 };
 
 /**
@@ -691,10 +1525,78 @@ export async function uploadTaskFile(
   return body.data as { task: TaskDetail };
 }
 
+/**
+ * A file towards a delivery: raw bytes, like a task file, and the same
+ * `x-file-name` header — the freelance route reads the body as a Buffer and
+ * the content-type as the file's own mime.
+ *
+ * `credentials: "include"` and not just the bearer: a freelancer's session is
+ * a cookie, so an upload that only carried the header would be a 401 for
+ * every one of them.
+ *
+ * One file a call. The server counts the ticket's total as they arrive, so
+ * sending them one after another is also what lets it stop at 500 MB with a
+ * message rather than part way through a batch.
+ */
+export async function uploadDeliveryFile(
+  ticketId: string,
+  file: { name: string; mime: string; body: Blob | ArrayBuffer },
+): Promise<{ work: MyWork }> {
+  const res = await fetch(`${API_ROOT}/freelancer/tickets/${ticketId}/delivery/files`, {
+    method: "POST",
+    credentials: "include",
+    headers: {
+      ...authHeaders(),
+      "Content-Type": file.mime || "application/octet-stream",
+      "x-file-name": encodeURIComponent(file.name),
+    },
+    body: file.body as BodyInit,
+  });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok || body?.success === false) {
+    throw new ApiError(res.status, body?.code ?? "ERROR", body?.message ?? "The file could not be sent.");
+  }
+  return body.data as { work: MyWork };
+}
+
 /** The bytes back, for saving or sharing. The caller decides what to do with them. */
 export async function fetchTaskFile(taskId: string, fileId: string): Promise<Blob> {
   const res = await fetch(`${API_ROOT}/tasks/${taskId}/files/${fileId}`, { headers: authHeaders() });
   if (!res.ok) throw new ApiError(res.status, "ERROR", "The file could not be opened.");
+  return res.blob();
+}
+
+/** A payout's transfer receipt, for Accounts: the bytes, not JSON. */
+export async function fetchPayoutReceipt(id: string): Promise<Blob> {
+  const res = await fetch(`${API_ROOT}/payouts/${id}/receipt`, { headers: authHeaders() });
+  if (!res.ok) throw new ApiError(res.status, "ERROR", "That receipt could not be opened.");
+  return res.blob();
+}
+
+/**
+ * A CSV export, for the books. Returns the text, which the caller writes
+ * wherever the phone can open it.
+ *
+ * `which` is the path under /payouts: export.csv is the withdrawals,
+ * ledger.csv is every movement behind them.
+ */
+export async function fetchPayoutCsv(which: "export.csv" | "ledger.csv", query: Record<string, string | undefined> = {}): Promise<string> {
+  const res = await fetch(`${API_ROOT}/payouts/${which}${qs(query)}`, { headers: authHeaders() });
+  if (!res.ok) throw new ApiError(res.status, "ERROR", "That export could not be made.");
+  return res.text();
+}
+
+/** A freelancer's resume, as the staff side serves it: the bytes, not JSON. */
+/** My own résumé back, to open or share. Rides on the freelancer cookie. */
+export async function fetchMyResume(): Promise<Blob> {
+  const res = await fetch(`${API_ROOT}/freelancer/me/resume`, { credentials: "include", headers: authHeaders() });
+  if (!res.ok) throw new ApiError(res.status, "ERROR", "That r\u00e9sum\u00e9 could not be opened.");
+  return res.blob();
+}
+
+export async function fetchFreelancerResume(id: string): Promise<Blob> {
+  const res = await fetch(`${API_ROOT}/freelancers/${id}/resume`, { headers: authHeaders() });
+  if (!res.ok) throw new ApiError(res.status, "ERROR", "That resume could not be opened.");
   return res.blob();
 }
 

@@ -101,6 +101,15 @@ export default function CompanyScreen() {
               {company.ownerName ? <Stat label="Owner" value={company.ownerName} /> : null}
             </View>
 
+            <Section label="Everybody on the books">
+              <Row
+                first
+                title="Members"
+                meta="Every seat, filled or waiting"
+                onPress={() => router.push({ pathname: "/org/members/[company]", params: { company: id } })}
+              />
+            </Section>
+
             <View style={[chipRow, { paddingHorizontal: space.lg, paddingTop: space.lg }]}>
               <Chip label="By team" on={cut === "teams"} onPress={() => setCut("teams")} small />
               <Chip label="By position" on={cut === "positions"} onPress={() => setCut("positions")} small />

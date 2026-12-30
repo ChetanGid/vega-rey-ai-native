@@ -7,7 +7,7 @@ import { fonts, space, type as t } from "../src/theme";
 
 /** The gate. Nothing renders until the keychain has been read. */
 export default function Index() {
-  const { me, status, unlock, signOut, biometricAsked } = useAuth();
+  const { me, freelancer, status, unlock, signOut, biometricAsked } = useAuth();
 
   if (status === "loading") {
     return (
@@ -52,6 +52,12 @@ export default function Index() {
   }
 
   if (status !== "signedIn") return <Redirect href="/(auth)/sign-in" />;
+
+  /* A freelancer, before any of the staff checks below: none of them apply.
+     They have no `mustChangePassword` — their password is their own from the
+     first minute — and the Face ID offer locks a keychain token they do not
+     have. Their side of the app is its own stack. */
+  if (freelancer) return <Redirect href="/freelancer/account" />;
 
   /* First run, in the order the board walks it.
    *

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { ScrollView, Switch, Text, TextInput, View } from "react-native";
 import { router } from "expo-router";
+import { useQuery } from "@tanstack/react-query";
 import { Empty, LargeTitle, Pill, Row, Screen, Section } from "../../src/components/ui";
 import { Chip, chipRow } from "../../src/components/Sheet";
 import { useAuth, useRoles } from "../../src/lib/auth";
@@ -8,6 +9,8 @@ import { useNotifications } from "../../src/lib/notifications";
 import { useQuestions } from "../../src/lib/questions";
 import { useRouted } from "../../src/lib/routed";
 import { canManageOrg } from "../../src/lib/org";
+import { api } from "../../src/lib/api";
+import { keys } from "../../src/lib/query";
 import { API_BASE, API_SOURCE } from "../../src/lib/config";
 import { resetNotificationPrompt } from "../../src/lib/notify";
 import { applyTheme, colors, fonts, hairline, savedTheme, space, type as t, type ThemeName } from "../../src/theme";
@@ -32,6 +35,22 @@ export default function More() {
   /* The other half of workflow 1: what people asked *you*. */
   const waiting = useQuestions().waiting;
   const routed = useRouted();
+  /* The waiting count for the Payouts badge. Only asked for when the row
+     exists, so nobody else pays for a request that answers 403. */
+  const payouts = useQuery({
+    queryKey: keys.payouts("count"),
+    queryFn: () => api.payoutCount(),
+    enabled: !!pages?.payouts,
+    staleTime: 60_000,
+  });
+  /* Bid budgets waiting on this person. Separate from the approvals badge
+     above it: that one counts requests, this one counts money. */
+  const budget = useQuery({
+    queryKey: keys.budgetApprovals("count"),
+    queryFn: () => api.budgetApprovalCount(),
+    enabled: pages?.freelance !== false,
+    staleTime: 60_000,
+  });
   const [term, setTerm] = useState("");
   const match = term.trim().toLowerCase();
 
@@ -50,6 +69,9 @@ export default function More() {
     ...(pages?.projects !== false
       ? [{ title: "Projects", meta: "Work, teams and progress", go: () => router.push("/projects") }]
       : []),
+    ...(pages?.chatProjects
+      ? [{ title: "Chat projects", meta: "Chats grouped, with instructions they all follow", go: () => router.push("/chat-projects") }]
+      : []),
     ...(pages?.proposals !== false
       ? [{ title: "Proposals", meta: "Budgets put forward for approval", go: () => router.push("/proposals") }]
       : []),
@@ -62,6 +84,18 @@ export default function More() {
       : []),
     ...(canManageOrg(me)
       ? [{ title: "Owners", meta: "The clients who own companies", go: () => router.push("/owners") }]
+      : []),
+    ...(pages?.freelancers
+      ? [{ title: "Freelancers", meta: "People outside who bid for work", go: () => router.push("/freelancers") }]
+      : []),
+    ...(pages?.payouts
+      ? [{ title: "Payouts", meta: "Money out to freelancers, and the receipts", go: () => router.push("/payouts") }]
+      : []),
+    ...(pages?.freelance !== false
+      ? [
+          { title: "Tickets", meta: "Work put out to freelancers, and who bid", go: () => router.push("/tickets") },
+          { title: "Budget approvals", meta: "Picks above the agreed budget", go: () => router.push("/budget") },
+        ]
       : []),
     ...(canApprove
       ? [{ title: "Approvals", meta: "Requests held for a minister to decide", go: () => router.push("/approvals") }]
@@ -198,6 +232,13 @@ export default function More() {
             {pages?.projects !== false ? (
               <Row title="Projects" meta="Work, teams and progress" onPress={() => router.push("/projects")} />
             ) : null}
+            {pages?.chatProjects ? (
+              <Row
+                title="Chat projects"
+                meta="Chats grouped, with instructions they all follow"
+                onPress={() => router.push("/chat-projects")}
+              />
+            ) : null}
             {pages?.proposals !== false ? (
               <Row title="Proposals" meta="Budgets put forward for approval" onPress={() => router.push("/proposals")} />
             ) : null}
@@ -232,6 +273,46 @@ export default function More() {
                 meta="The clients who own companies"
                 onPress={() => router.push("/owners")}
               />
+            ) : null}
+            {/* People outside the company: their own login, their own app, no
+                department. me.pages.freelancers is the server's own answer to
+                "may this person manage them" — every endpoint behind the row
+                is a flat 403 without it, and an older server does not send the
+                flag at all, which hides the row until the API is there. */}
+            {pages?.freelancers ? (
+              <Row
+                title="Freelancers"
+                meta="People outside who bid for work"
+                onPress={() => router.push("/freelancers")}
+              />
+            ) : null}
+            {/* Accounts and the Founder. A different wallet again from the two
+                rows above: this one is what leaves the company. */}
+            {pages?.payouts ? (
+              <Row
+                title="Payouts"
+                meta="Money out to freelancers, and the receipts"
+                onPress={() => router.push("/payouts")}
+                right={payouts.data?.count ? <Pill label={`${payouts.data.count} waiting`} tone="warn" /> : undefined}
+              />
+            ) : null}
+            {/* The work itself. Everyone on a team can own a ticket, so these
+                two are not gated on leading anything — the server decides what
+                each person's list holds. */}
+            {pages?.freelance !== false ? (
+              <>
+                <Row
+                  title="Tickets"
+                  meta="Work put out to freelancers, and who bid"
+                  onPress={() => router.push("/tickets")}
+                />
+                <Row
+                  title="Budget approvals"
+                  meta="Picks above the agreed budget"
+                  onPress={() => router.push("/budget")}
+                  right={budget.data?.count ? <Pill label={`${budget.data.count} waiting`} tone="warn" /> : undefined}
+                />
+              </>
             ) : null}
           </Section>
 
@@ -340,7 +421,13 @@ export default function More() {
           </Section>
 
           <Section label="Account">
-            <Row first title="Sign out" onPress={() => void signOut()} />
+            <Row
+              first
+              title="What you use this for"
+              meta="Shapes how answers are written"
+              onPress={() => router.push("/welcome")}
+            />
+            <Row title="Sign out" onPress={() => void signOut()} />
           </Section>
 
           <Section label="Build">
