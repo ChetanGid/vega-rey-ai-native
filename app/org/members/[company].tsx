@@ -42,18 +42,25 @@ const TONE: Record<string, "ok" | "warn" | "accent" | "default"> = {
 };
 
 export default function Members() {
-  const { company } = useLocalSearchParams<{ company: string }>();
+  /* `seat` and `department` come from a notification: the website names both
+     in the org tree's query string, and without them a notification about
+     one position opened a sheet of a hundred with nothing picked out. */
+  const { company, seat, department } = useLocalSearchParams<{
+    company: string;
+    seat?: string;
+    department?: string;
+  }>();
   const [q, setQ] = useState("");
   const [status, setStatus] = useState<string | null>(null);
   /* Whose record is open. Any row, seat or account: the sheet's seven
      columns do not fit a phone-width row, so the row carries what you scan by
      and the record carries the rest. A row that could not be opened would be
      a row whose other five columns nobody could ever read. */
-  const [open, setOpen] = useState<string | null>(null);
+  const [open, setOpen] = useState<string | null>(seat ?? null);
   /* Which department, when one is picked. Search already matches a team's
      name, but on a sheet of a hundred seats "Compliance" is a column you want
      to stand in, not a word you want to keep retyping. */
-  const [dept, setDept] = useState<string | null>(null);
+  const [dept, setDept] = useState<string | null>(department ?? null);
 
   const view = useQuery({
     queryKey: keys.companyMembers(company),

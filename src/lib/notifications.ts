@@ -349,15 +349,83 @@ export function hrefFor(link: string | null): Href | null {
     const one = q("ticket", "open");
     return one ? { pathname: "/ticket/[id]", params: { id: one } } : "/tickets";
   }
+  /* The org tree, which is the one page whose whole position lives in the
+     query rather than the path.
+
+     The website draws industry, minister, company, department and seat as
+     one screen and records where you are in the URL:
+       /industries?industry=&minister=&company=&department=&seat=
+     This app draws the same tree as four screens, so the query is not
+     decoration here — it is the whole of the destination. Dropping it (which
+     is what this did) landed every hiring notification on the list of
+     industries, however deep the thing it was about actually sat.
+
+     Read deepest-first, because the deepest screen the link names is the one
+     the notification is about. `minister` is deliberately ignored: on the
+     website it only picks out a name already on screen, and this app has no
+     screen it would change. */
+  if (path === "/industries") {
+    const industry = q("industry");
+    const company = q("company");
+    const seat = q("seat");
+    const department = q("department");
+
+    /* A seat or a department is a row of the org sheet, and the sheet is the
+       members screen. Both are carried through so it opens where the website
+       would: the record open, or the department already picked. */
+    if (company && (seat || department)) {
+      return {
+        pathname: "/org/members/[company]",
+        params: { company, ...(seat ? { seat } : {}), ...(department ? { department } : {}) },
+      };
+    }
+    /* The company itself. `industry` rides along when the link has it: the
+       company screen can find its own industry without it, but that costs an
+       extra round trip it does not need to make. */
+    if (company) {
+      return { pathname: "/org/company/[id]", params: { id: company, ...(industry ? { industry } : {}) } };
+    }
+    if (industry) return { pathname: "/org/[industry]", params: { industry } };
+    return "/org";
+  }
 
   // ── A page, under another name on one of the two clients ──────────
   /* The conversation list. Every /chat/:id above is one conversation; this
      is the tab they all live on, and it fell through to "Web only". */
   if (path === "/chat") return "/(tabs)/chat";
   if (path === "/assignments") return "/questions";
-  if (path === "/employees") return "/people";
-  if (path === "/industries") return "/org";
   if (path === "/vega-control") return "/vega";
+  /* Every company at once, narrowed to one industry — the website links
+     here from an industry ("Company details"). This app has the same screen
+     with the same industry chip, so the filter carries over. */
+  if (path === "/companies") {
+    const industry = q("industry");
+    return industry ? { pathname: "/companies", params: { industry } } : "/companies";
+  }
+
+  /* A named company's people or departments.
+
+     /people and /org/departments both read me.company.id and take no
+     company, so sending either here would quietly show *your* company's
+     list under another company's name — worse than not moving. The org
+     sheet is the screen that shows any company's seats and groups them by
+     department, so a link that names a company goes there, and only a link
+     that names none goes to your own. */
+  if (path === "/employees" || path === "/departments") {
+    const company = q("company");
+    if (company) return { pathname: "/org/members/[company]", params: { company } };
+    return path === "/employees" ? "/people" : "/org/departments";
+  }
+
+  /* Home, which on the website is also where a conversation opens. */
+  if (path === "/") {
+    const chat = q("chat");
+    return chat ? { pathname: "/chat/[id]", params: { id: chat } } : "/(tabs)";
+  }
+
+  /* Singular: the staff side of freelancing, which is the ticket list.
+     /freelancers, plural, is the roster of people and is handled below. */
+  if (path === "/freelance") return "/tickets";
   if (path === "/freelancer" || path === "/freelancer/tickets") return "/freelancer/(tabs)/board";
   if (path === "/freelancer/bids") return "/freelancer/(tabs)/bids";
   if (path === "/freelancer/wallet") return "/freelancer/(tabs)/wallet";
