@@ -92,10 +92,28 @@ export default function CompanyScreen() {
           />
         }
       >
-        {q.isPending || owner.isPending ? (
+        {/* isLoading, never isPending.
+            A query that is turned off does not resolve — it sits in `pending`
+            for the life of the screen, so `owner.isPending` is true forever
+            whenever `owner` is disabled, which is every time this screen is
+            opened from an industry. That is the normal way in, and it left
+            the company spinning under its own name with the data already
+            fetched and sitting beside it. isLoading is pending *and*
+            fetching, so a disabled query reads as false, which is the
+            question being asked here. */}
+        {q.isLoading || owner.isLoading ? (
           <Loading />
         ) : q.isError ? (
           <ErrorState message={errorText(q.error)} {...errorParts(q.error)} onRetry={() => void q.refetch()} />
+        ) : owner.isError ? (
+          /* Only reachable when no industry was passed: the lookup that would
+             have told us which one failed, so say that rather than claim the
+             company is not in an industry we never learnt. */
+          <ErrorState
+            message={errorText(owner.error)}
+            {...errorParts(owner.error)}
+            onRetry={() => void owner.refetch()}
+          />
         ) : !company ? (
           <Empty title="Not in this industry" body="The company may have moved, or the link is old." />
         ) : (
