@@ -4,11 +4,17 @@ import { router } from "expo-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button, Field, Row } from "./ui";
 import { Chip, Sheet, chipRow } from "./Sheet";
+import { MemberRecord } from "./MemberRecord";
 import { api, errorText, fmtDay, type CompanyMembers, type OrgMember } from "../lib/api";
 import { keys } from "../lib/query";
 import { colors, fonts, hairline, radius, space, type as t } from "../theme";
 
-/* Hiring, as one seat sees it.
+/* One member of the org sheet, in full, and whatever hiring it is waiting on.
+ *
+ * Opening this is how you read a row of the sheet: the record block prints
+ * every column the website's wide table has, which no phone-width list row
+ * can. An account — somebody already in a job — stops there, because there is
+ * nothing to hire. A seat carries on into the hiring story below it.
  *
  * Four hands, in order: somebody asks, the Founder decides, a Minister opens
  * the position, and whoever fills it registers the person. This sheet shows
@@ -39,7 +45,7 @@ export function hireStage(m: OrgMember): string | null {
   return h.publishedAt ? null : "Budget approved";
 }
 
-export function HiringSheet({
+export function MemberSheet({
   view,
   member,
   onClose,
@@ -60,6 +66,10 @@ export function HiringSheet({
   const d = h?.details ?? null;
   const ministers = view.hireMinisters ?? [];
 
+  /* An account is a person in a job; a seat is a position on the sheet.
+     Only a seat can be hired for, so only a seat gets the half of this sheet
+     below the record. */
+  const isSeat = member.kind === "SEAT";
   const needsHiring = member.status === NEED_TO_HIRE;
   const openForRecruitment = member.status === "Open" && !!h?.publishedAt;
   const pending = needsHiring && h?.status === "PENDING";
@@ -121,10 +131,12 @@ export function HiringSheet({
       visible
       onClose={busy ? () => undefined : onClose}
       locked={busy}
-      title={member.title}
+      title={member.isAssigned && member.name ? member.name : member.title}
       subtitle={h ? `${view.company.name} · ${h.ref}` : view.company.name}
     >
-      <Text style={t.body}>{standing}</Text>
+      <MemberRecord view={view} member={member} />
+
+      {isSeat ? <Text style={[t.body, { marginTop: space.md }]}>{standing}</Text> : null}
 
       {refused && d?.rejectionReason ? (
         <View style={s.wash}>
@@ -316,6 +328,22 @@ export function HiringSheet({
                   pathname: "/org/hire/request",
                   params: { company, seat: member.id, title: member.title },
                 });
+              }}
+            />
+          ) : null}
+
+          {/* The profile, when the server says this session may open it.
+              Gated rather than always offered: `canOpen` is the server's own
+              answer to that question and guessing it wrong sends somebody to
+              a page that will refuse them. */}
+          {member.account?.canOpen ? (
+            <Button
+              variant="secondary"
+              icon="person"
+              label="Open profile"
+              onPress={() => {
+                onClose();
+                router.push({ pathname: "/person/[id]", params: { id: member.account!.id } });
               }}
             />
           ) : null}

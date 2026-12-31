@@ -7,6 +7,7 @@ import { useOnline } from "../../../src/lib/useOnline";
 import { Chip, chipRow } from "../../../src/components/Sheet";
 import { AddPerson } from "../../../src/components/AddPerson";
 import { AddDepartment } from "../../../src/components/AddDepartment";
+import { CompanySheet } from "../../../src/components/CompanySheet";
 import { AssignSheet } from "../../../src/components/AssignSheet";
 import { api, errorText, type IndustryBreakdownTeamPerson } from "../../../src/lib/api";
 import { useAuth } from "../../../src/lib/auth";
@@ -52,6 +53,21 @@ export default function CompanyScreen() {
   });
   const industryId = industry || owner.data?.company.industry.id || "";
   const q = useBreakdown(industryId);
+  /* The sheet summary, which the website prints on this page rather than
+     behind the member list — the seat counts, the hiring waves, the costs.
+     Same call the Members screen makes and under the same key, so the two
+     share one cache entry: fetching it here makes Members open on data it
+     already has instead of a spinner.
+
+     The screen does not wait on it. It is a summary beside the structure,
+     not the structure, and a company whose sheet nobody has written still
+     has departments worth reading. */
+  const sheet = useQuery({
+    queryKey: keys.companyMembers(id),
+    queryFn: () => api.companyMembers(id),
+    enabled: !!id,
+  });
+
   const [cut, setCut] = useState<"teams" | "positions">("teams");
   const [assigning, setAssigning] = useState<{ id: string; name: string } | null>(null);
   /* Adding to *this* company, which is not always my own: both sheets are
@@ -125,11 +141,18 @@ export default function CompanyScreen() {
               {company.ownerName ? <Stat label="Owner" value={company.ownerName} /> : null}
             </View>
 
+            <CompanySheet about={sheet.data?.about} />
+
             <Section label="Everybody on the books">
               <Row
                 first
                 title="Members"
-                meta="Every seat, filled or waiting"
+                meta={
+                  sheet.data
+                    ? `${sheet.data.members.length} positions, filled and waiting`
+                    : "Every seat, filled or waiting"
+                }
+                meta2="Search, filter by department or status, and open any record"
                 onPress={() => router.push({ pathname: "/org/members/[company]", params: { company: id } })}
               />
             </Section>

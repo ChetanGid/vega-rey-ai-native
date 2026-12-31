@@ -14,7 +14,7 @@ import {
   Skeleton,
 } from "../../../src/components/ui";
 import { Chip, chipRow } from "../../../src/components/Sheet";
-import { HiringSheet, hireStage } from "../../../src/components/Hiring";
+import { MemberSheet, hireStage } from "../../../src/components/Hiring";
 import { CompanySheet } from "../../../src/components/CompanySheet";
 import { api, errorText, type OrgMember } from "../../../src/lib/api";
 import { keys } from "../../../src/lib/query";
@@ -45,9 +45,11 @@ export default function Members() {
   const { company } = useLocalSearchParams<{ company: string }>();
   const [q, setQ] = useState("");
   const [status, setStatus] = useState<string | null>(null);
-  /* Which seat's hiring is open. A seat only: an account has nothing to hire
-     for, so tapping one does nothing rather than opening an empty sheet. */
-  const [openSeat, setOpenSeat] = useState<string | null>(null);
+  /* Whose record is open. Any row, seat or account: the sheet's seven
+     columns do not fit a phone-width row, so the row carries what you scan by
+     and the record carries the rest. A row that could not be opened would be
+     a row whose other five columns nobody could ever read. */
+  const [open, setOpen] = useState<string | null>(null);
   /* Which department, when one is picked. Search already matches a team's
      name, but on a sheet of a hundred seats "Compliance" is a column you want
      to stand in, not a word you want to keep retyping. */
@@ -60,7 +62,7 @@ export default function Members() {
   });
 
   const d = view.data;
-  const seat = d?.members.find((m) => m.id === openSeat) ?? null;
+  const member = d?.members.find((m) => m.id === open) ?? null;
 
   /* The statuses this company actually uses, with their counts. Built from
      the data rather than from a fixed list: org sheets differ, and a chip
@@ -110,6 +112,9 @@ export default function Members() {
           <LargeTitle title="Members" kicker={d.company.name.toUpperCase()} />
           <Text style={[t.small, { paddingHorizontal: space.xl }]}>
             {d.members.length} in the org sheet · {d.company.industry.name}
+          </Text>
+          <Text style={[t.small, { paddingHorizontal: space.xl, paddingTop: 2 }]}>
+            Tap anyone for the full record — department, reporting line, level and the rest.
           </Text>
 
           <View style={{ paddingHorizontal: space.lg, paddingTop: space.md }}>
@@ -167,12 +172,14 @@ export default function Members() {
                    is called until somebody fills it. */
                 title={m.isAssigned && m.name ? m.name : m.title}
                 meta={m.isAssigned && m.name ? m.title : "Nobody in this seat yet"}
-                meta2={
-                  [deptName(m), m.level, m.reportsTo ? `reports to ${m.reportsTo}` : null, m.engagement, hireStage(m)]
-                    .filter(Boolean)
-                    .join(" · ") || undefined
-                }
-                onPress={m.kind === "SEAT" ? () => setOpenSeat(m.id) : undefined}
+                /* Where they sit, how senior, and what the hiring is doing:
+                   the three a list is scanned for. Who they report to and how
+                   they are engaged used to be crammed on here too, and on a
+                   sheet whose departments are called things like "Compliance
+                   & Regulatory" that single line ran off the screen before it
+                   reached them. They are in the record, one tap away, whole. */
+                meta2={[deptName(m), m.level, hireStage(m)].filter(Boolean).join(" · ") || undefined}
+                onPress={() => setOpen(m.id)}
                 right={
                   m.status ? (
                     <Pill label={m.isAi ? "AGENT" : m.status.toUpperCase()} tone={TONE[m.status] ?? "default"} />
@@ -189,7 +196,7 @@ export default function Members() {
         </ScrollView>
       )}
 
-      {d && seat ? <HiringSheet view={d} member={seat} onClose={() => setOpenSeat(null)} /> : null}
+      {d && member ? <MemberSheet view={d} member={member} onClose={() => setOpen(null)} /> : null}
     </Screen>
   );
 }
