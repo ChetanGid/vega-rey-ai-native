@@ -16,6 +16,7 @@ import { Inter_700Bold } from "@expo-google-fonts/inter/700Bold";
 import { AuthProvider, useAuth } from "../src/lib/auth";
 import { useLiveEvents } from "../src/lib/events";
 import { FlashProvider } from "../src/lib/flash";
+import { useNotificationTaps } from "../src/lib/notify";
 import { persistOptions, queryClient } from "../src/lib/query";
 import { ThemeProvider, colors, fonts, isDark } from "../src/theme";
 
@@ -79,6 +80,16 @@ function Live() {
   return null;
 }
 
+/* Sends a tapped notification to the thing it is about.
+ *
+ * At the root because a cold-start tap has to be caught before any screen
+ * has mounted — the notification that launched the app is already in hand by
+ * the time a screen could ask. Renders nothing. */
+function NotificationTaps() {
+  useNotificationTaps();
+  return null;
+}
+
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({
     Fraunces_500Medium,
@@ -109,6 +120,7 @@ export default function RootLayout() {
                   because it only runs once there is a session to stream. */}
               <AuthGate />
               <Live />
+              <NotificationTaps />
               {/* Dark glyphs on paper, light glyphs on ink. */}
               <StatusBar style={isDark ? "light" : "dark"} />
               <Stack

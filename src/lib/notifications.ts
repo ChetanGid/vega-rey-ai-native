@@ -351,6 +351,9 @@ export function hrefFor(link: string | null): Href | null {
   }
 
   // ── A page, under another name on one of the two clients ──────────
+  /* The conversation list. Every /chat/:id above is one conversation; this
+     is the tab they all live on, and it fell through to "Web only". */
+  if (path === "/chat") return "/(tabs)/chat";
   if (path === "/assignments") return "/questions";
   if (path === "/employees") return "/people";
   if (path === "/industries") return "/org";

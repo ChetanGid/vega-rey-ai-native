@@ -1,5 +1,25 @@
+import { useEffect, useRef } from "react";
 import * as Notifications from "expo-notifications";
+import { router, useRootNavigationState } from "expo-router";
+import { hrefFor } from "./notifications";
 import { getFlag, setFlag } from "./storage";
+
+/* Shown, not just filed.
+ *
+ * Without a handler expo-notifications files a notification and shows
+ * nothing while the app is in the foreground. Every notification this app
+ * raises is local and fires *only* while it is running (see
+ * notifyRequestDone), so with no handler the one case on iOS was a banner
+ * that never appeared at all. Sound stays off: the bar on screen has already
+ * said the same thing, and this is a courtesy, not an alarm. */
+Notifications.setNotificationHandler({
+  handleNotification: async () => ({
+    shouldShowBanner: true,
+    shouldShowList: true,
+    shouldPlaySound: false,
+    shouldSetBadge: false,
+  }),
+});
 
 /* Permission.
  *
@@ -74,12 +94,65 @@ export function resetNotificationPrompt() {
  * request.completed in the backend plus responseMs and tokensTotal in the
  * payload — worth doing, but it is a backend change, not this one.
  * ------------------------------------------------------------------ */
-export async function notifyRequestDone(title: string, body: string): Promise<void> {
+export async function notifyRequestDone(title: string, body: string, link: string): Promise<void> {
   try {
     const { status } = await Notifications.getPermissionsAsync();
     if (status !== "granted") return;
-    await Notifications.scheduleNotificationAsync({ content: { title, body }, trigger: null });
+    await Notifications.scheduleNotificationAsync({
+      /* The link rides along in `data` so the tap has somewhere to go. It is
+         written in the server's own link vocabulary rather than as a route of
+         this app, so useNotificationTaps can put it through the same hrefFor
+         as the bell and there is one translation table, not two. */
+      content: { title, body, data: { link } },
+      trigger: null,
+    });
   } catch {
     // A notification that cannot be shown is not worth an error to the user.
   }
+}
+
+/* ------------------------------------------------------------------ *
+ * Tapping the banner.
+ *
+ * The body of the one notification this app raises says "Tap to read it."
+ * and, until this existed, tapping it did nothing: the app came to the front
+ * on whatever screen it was left on. The website does not have that bug —
+ * its toast marks the row read and opens the link — and a promise written
+ * into the notification text is the worst kind to break.
+ *
+ * useLastNotificationResponse is used rather than a bare listener because it
+ * also answers with the notification that *launched* the app, which a
+ * listener added on mount has already missed. That is the cold-start tap,
+ * and it is the common one: the banner is usually read with the app in the
+ * background.
+ *
+ * Two guards, both needed:
+ *   - the hook keeps answering with the same response on every later render,
+ *     so the id is remembered and acted on once. Without it, every refresh
+ *     of the screen underneath would push the same route again.
+ *   - on a cold start the root navigator is not mounted for the first frame,
+ *     and a push into nothing is dropped silently. So it waits for a key.
+ * ------------------------------------------------------------------ */
+export function useNotificationTaps() {
+  const response = Notifications.useLastNotificationResponse();
+  const ready = !!useRootNavigationState()?.key;
+  const done = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!response || !ready) return;
+    // A button on the notification, not the notification itself.
+    if (response.actionIdentifier !== Notifications.DEFAULT_ACTION_IDENTIFIER) return;
+
+    const { identifier, content } = response.notification.request;
+    if (done.current === identifier) return;
+
+    const link = (content.data as { link?: unknown } | null)?.link;
+    if (typeof link !== "string") return;
+
+    const href = hrefFor(link);
+    /* Nowhere to go is still handled: the tap is marked done so a link this
+       app has no screen for is not retried on every render. */
+    done.current = identifier;
+    if (href) router.push(href);
+  }, [response, ready]);
 }
