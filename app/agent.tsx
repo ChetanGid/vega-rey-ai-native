@@ -113,7 +113,6 @@ function Engine({ e, first }: { e: EngineInfo; first: boolean }) {
       first={first}
       title={e.label}
       meta={e.role}
-      highlight={on}
       right={
         <Text style={[t.small, on ? { color: colors.accent, fontWeight: "600" } : null]}>
           {on ? "Active" : "Not connected"}

@@ -153,7 +153,6 @@ function Ticket({ x, first }: { x: BoardTicket; first: boolean }) {
       title={x.title}
       meta={meta}
       meta2={x.categories.join(", ") || undefined}
-      highlight={x.forYou}
       right={x.forYou ? <Pill label="FOR YOU" tone="accent" /> : null}
       onPress={() => router.push({ pathname: "/freelancer/ticket/[id]", params: { id: x.id } })}
     />

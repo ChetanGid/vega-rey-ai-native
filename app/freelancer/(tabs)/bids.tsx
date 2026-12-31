@@ -124,7 +124,6 @@ function BidRow({ b, first }: { b: MyBidListed; first: boolean }) {
       title={b.title}
       meta={lead}
       meta2={b.counterOffer || b.award ? `You asked ${fmtMoney(b.amount, b.currency)}` : undefined}
-      highlight={needsYou(b)}
       right={<Pill label={b.status.replace(/_/g, " ")} tone={TONE[b.status] ?? "default"} />}
       onPress={() => router.push({ pathname: "/freelancer/ticket/[id]", params: { id: b.listingId } })}
     />

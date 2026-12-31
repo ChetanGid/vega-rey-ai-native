@@ -86,7 +86,6 @@ function Group({ label, threads }: { label: string; threads: Thread[] }) {
             first={i === 0}
             title={thread.askerName}
             meta={show?.request.question ?? ""}
-            highlight={thread.waiting > 0}
             onPress={() =>
               router.push({ pathname: "/questions/[asker]", params: { asker: thread.askerId } })
             }

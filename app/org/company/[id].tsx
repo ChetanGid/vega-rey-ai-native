@@ -192,7 +192,6 @@ export default function CompanyScreen() {
                     {tm.leader ? (
                       <Row
                         first
-                        highlight
                         title={tm.leader.fullName}
                         meta={`${tm.leader.designationName} · leads this team`}
                         onPress={() => router.push({ pathname: "/person/[id]", params: { id: tm.leader!.id } })}
