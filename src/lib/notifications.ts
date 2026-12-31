@@ -162,6 +162,12 @@ export function useMarkAllRead() {
  *   /routed                 -> /routed
  *   /proposals              -> /proposals
  *
+ * Hiring is not here. The four hands — request, approve, open, register —
+ * are all built, but the outbox worker has no text() case for any of them,
+ * so the server emits no notification to translate. When it does, its link
+ * goes in this list; until then a hiring approval is found by opening the
+ * seat, not by being told.
+ *
  * A link this app has no screen for returns null, and the row says so (see
  * `unbuiltNote`) instead of navigating nowhere.
  */
@@ -208,17 +214,23 @@ export function hrefFor(link: string | null): Href | null {
 }
 
 /**
- * What the row says when `hrefFor` has nowhere to send it.
+ * What the row says when there is nowhere to send it.
  *
- * Every link the server emits today resolves — /assignments, /routed, /tokens,
- * /proposals,
- * /approvals?open=, /projects/:id, /tasks?task=, /chat/:id — so this has no
- * cases left. It stays because the next one the backend adds will land here
- * before it lands in `hrefFor`, and a row that says why it cannot move is
- * better than a row that silently does nothing.
+ * This used to return null in every case, which turned the screen's "Web
+ * only" pill and its explanation into dead code and left any row the app
+ * could not open as a tap that did nothing and said nothing. The links the
+ * backend emitted when it was written all resolved, so nothing showed it —
+ * but the next kind the backend adds lands here before it lands in
+ * `hrefFor`, which is the whole reason this exists.
+ *
+ * `hrefFor` is the authority: whatever it turns down has no screen here.
+ * A notification carrying no link at all is just something we were told, and
+ * promises nothing, so it says nothing.
  */
-export function unbuiltNote(link: string | null): string | null {
-  return null;
+export function unbuiltNote(n: Notification): string | null {
+  if (n.id.startsWith(TRACKER)) return "This one is the Tracker's. Open it there.";
+  if (!n.link) return null;
+  return hrefFor(n.link) ? null : "There is no screen for this in the app yet. It is on the web.";
 }
 
 /** Group heading, so a long list is not one undifferentiated column. */

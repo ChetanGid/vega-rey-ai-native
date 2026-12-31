@@ -90,7 +90,7 @@ export default function Notifications() {
             const heading = dayOf(n.createdAt);
             const newDay = !prev || dayOf(prev.createdAt) !== heading;
             const href = hrefFor(n.link);
-            const unbuilt = href ? null : unbuiltNote(n.link);
+            const unbuilt = href ? null : unbuiltNote(n);
 
             return (
               <Fragment key={n.id}>
