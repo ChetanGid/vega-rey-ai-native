@@ -110,6 +110,50 @@ export function useNotifications() {
   };
 }
 
+/** One row, read because it was opened.
+ *
+ * The website does this on every click, so a notification you have acted on
+ * stops being unread. Here it was only ever "mark all read", which meant
+ * opening the thing a notification was about left the dot beside it — and a
+ * count that does not come down for work you have done is a count people
+ * stop reading.
+ *
+ * The cache is marked first and the request goes after, because the screen
+ * is about to navigate away: waiting for the server would mean the row still
+ * looked unread for the moment you could see it. A failure here costs the
+ * next refetch putting the dot back, which is the right way round.
+ */
+export function useMarkRead() {
+  const qc = useQueryClient();
+  return (n: Notification) => {
+    if (n.readAt) return;
+    const now = new Date().toISOString();
+    const mark = (x: Notification) => (x.id === n.id ? { ...x, readAt: now } : x);
+
+    if (n.id.startsWith(TRACKER)) {
+      qc.setQueryData<{ unread: number; notifications: { id: string; read: boolean }[] }>(
+        keys.trackerNotifications,
+        (old) =>
+          old
+            ? {
+                unread: Math.max(0, old.unread - 1),
+                notifications: old.notifications.map((x) =>
+                  `${TRACKER}${x.id}` === n.id ? { ...x, read: true } : x,
+                ),
+              }
+            : old,
+      );
+      void api.trackerRead([n.id.slice(TRACKER.length)]).catch(() => null);
+      return;
+    }
+
+    qc.setQueryData<{ unreadCount: number; notifications: Notification[] }>(keys.notifications, (old) =>
+      old ? { unreadCount: Math.max(0, old.unreadCount - 1), notifications: old.notifications.map(mark) } : old,
+    );
+    void api.readNotifications([n.id]).catch(() => null);
+  };
+}
+
 export function useMarkAllRead() {
   const qc = useQueryClient();
   return useMutation({
@@ -146,86 +190,154 @@ export function useMarkAllRead() {
 /**
  * Where a notification goes.
  *
- * The links are the web app's routes — the outbox worker writes them once for
- * both clients (notifications/outbox-worker.ts). Rather than change the server
- * for the phone, they are translated here, which also keeps the two apps on one
- * set of links.
+ * The links are the website's own routes. One outbox writes them for both
+ * clients (notifications/outbox-worker.ts, plus proposals.service.ts, which
+ * writes its own), so rather than ask the server to learn about a phone they
+ * are translated here and the two apps stay on one set of links.
  *
- *   /chat/<id>              -> /chat/[id]
- *   /tasks?task=<id>        -> /task/[id]
- *   /projects/<id>          -> /project/[id]
- *   /approvals?open=<id>    -> /approval/[id]
- *   /wallet                 -> /wallet (your payout balance)
- *   /tokens                 -> /tokens (department token wallets)
+ * This used to know nine of them and answer null to everything else, and a
+ * null means the row does not move when it is tapped. That is the bug this
+ * table exists to stop: the website opens the thing, and the phone sat there.
+ * So the whole of the website's route vocabulary is here now — read off its
+ * own shell bundle — mapped to the screen this app has for it. A link with
+ * no screen here still answers null, and the row then says so.
  *
- *   /assignments            -> /questions
- *   /routed                 -> /routed
- *   /proposals              -> /proposals
- *
- * Hiring is not here. The four hands — request, approve, open, register —
- * are all built, but the outbox worker has no text() case for any of them,
- * so the server emits no notification to translate. When it does, its link
- * goes in this list; until then a hiring approval is found by opening the
- * seat, not by being told.
- *
- * A link this app has no screen for returns null, and the row says so (see
- * `unbuiltNote`) instead of navigating nowhere.
+ * Two shapes, because the website uses both: a record's own page
+ * (/projects/:id) and a list page carrying the record in the query
+ * (/tasks?task=, /approvals?open=). Where the list form is used, the id is
+ * taken when it is there and the list is opened when it is not, which is
+ * better than refusing to move at all.
  */
 export function hrefFor(link: string | null): Href | null {
   if (!link) return null;
-  const [path, query] = link.split("?");
+
+  const [rawPath, query] = link.split("?");
   const params = new URLSearchParams(query ?? "");
+  /* An absolute link and a trailing slash both turn up in hand-written
+     notifications, and neither should cost somebody their tap. */
+  const path = (rawPath ?? "").replace(/^https?:\/\/[^/]+/, "").replace(/\/+$/, "") || "/";
 
-  const chat = /^\/chat\/([^/?]+)$/.exec(path ?? "");
-  if (chat) return { pathname: "/chat/[id]", params: { id: chat[1]! } };
+  /** The first of these query keys that carries something. */
+  const q = (...names: string[]) => {
+    for (const n of names) {
+      const v = params.get(n);
+      if (v) return v;
+    }
+    return null;
+  };
 
-  const project = /^\/projects\/([^/?]+)$/.exec(path ?? "");
-  if (project) return { pathname: "/project/[id]", params: { id: project[1]! } };
+  /** /thing/:id, but not /thing/<a word this app routes somewhere else>. */
+  const idAfter = (head: string, ...notIds: string[]) => {
+    const m = new RegExp(`^/${head}/([^/]+)$`).exec(path);
+    const id = m?.[1];
+    return id && !notIds.includes(id) ? id : null;
+  };
 
+  // ── One record ────────────────────────────────────────────────────
+  const chat = idAfter("chat");
+  if (chat) return { pathname: "/chat/[id]", params: { id: chat } };
+
+  const chatProject = idAfter("chat-projects");
+  if (chatProject) return { pathname: "/chat-project/[id]", params: { id: chatProject } };
+
+  const project = idAfter("projects");
+  if (project) return { pathname: "/project/[id]", params: { id: project } };
+
+  const proposal = idAfter("proposals");
+  if (proposal) return { pathname: "/proposal/[id]", params: { id: proposal } };
+
+  /* "stats" is a page of its own on both clients, not a request's id. */
+  const request = idAfter("requests", "stats");
+  if (request) return { pathname: "/request/[id]", params: { id: request } };
+
+  const routedOne = idAfter("routed");
+  if (routedOne) return { pathname: "/routed/[id]", params: { id: routedOne } };
+
+  const task = idAfter("tasks");
+  if (task) return { pathname: "/task/[id]", params: { id: task } };
+
+  /* "new" is the form, which a notification has no reason to send anybody
+     to, and which is not a ticket id. */
+  const ticket = idAfter("tickets", "new");
+  if (ticket) return { pathname: "/ticket/[id]", params: { id: ticket } };
+
+  const wallet = idAfter("tokens");
+  if (wallet) return { pathname: "/tokens/[id]", params: { id: wallet } };
+
+  const person = idAfter("employees");
+  if (person) return { pathname: "/person/[id]", params: { id: person } };
+
+  const industry = idAfter("industries");
+  if (industry) return { pathname: "/org/[industry]", params: { industry } };
+
+  const freelanceTicket = /^\/freelancer\/tickets\/([^/]+)$/.exec(path)?.[1];
+  if (freelanceTicket) return { pathname: "/freelancer/ticket/[id]", params: { id: freelanceTicket } };
+
+  // ── A list, sometimes with the record named in the query ──────────
   if (path === "/tasks") {
-    const task = params.get("task");
-    return task ? { pathname: "/task/[id]", params: { id: task } } : "/(tabs)/tasks";
+    const one = q("task");
+    return one ? { pathname: "/task/[id]", params: { id: one } } : "/(tabs)/tasks";
   }
-
   if (path === "/approvals") {
-    const open = params.get("open");
-    return open ? { pathname: "/approval/[id]", params: { id: open } } : null;
+    const one = q("open", "approval");
+    return one ? { pathname: "/approval/[id]", params: { id: one } } : "/approvals";
+  }
+  if (path === "/requests") {
+    const one = q("request", "open");
+    return one ? { pathname: "/request/[id]", params: { id: one } } : "/(tabs)/requests";
+  }
+  if (path === "/proposals") {
+    const one = q("proposal", "open");
+    return one ? { pathname: "/proposal/[id]", params: { id: one } } : "/proposals";
+  }
+  if (path === "/routed") {
+    const one = q("item", "open");
+    return one ? { pathname: "/routed/[id]", params: { id: one } } : "/routed";
+  }
+  if (path === "/tickets") {
+    const one = q("ticket", "open");
+    return one ? { pathname: "/ticket/[id]", params: { id: one } } : "/tickets";
   }
 
+  // ── A page, under another name on one of the two clients ──────────
   if (path === "/assignments") return "/questions";
+  if (path === "/employees") return "/people";
+  if (path === "/industries") return "/org";
+  if (path === "/vega-control") return "/vega";
+  if (path === "/freelancer" || path === "/freelancer/tickets") return "/freelancer/(tabs)/board";
+  if (path === "/freelancer/bids") return "/freelancer/(tabs)/bids";
+  if (path === "/freelancer/wallet") return "/freelancer/(tabs)/wallet";
+  if (path === "/freelancer/profile") return "/freelancer/(tabs)/account";
 
-  /* request.routed is the only event that uses this link, and it carries no
-     id — the queue is where it belongs. */
-  if (path === "/routed") return "/routed";
-
-  /* Two different wallets. /tokens is a department's token balance, which is
-     what a low-balance alert is about; /wallet is the person's own payout
-     balance in rupees. Sending a token alert to the payout screen was wrong
-     and is fixed now that the token screens exist. */
-  if (path === "/tokens") return "/tokens";
-  if (path === "/wallet") return "/wallet";
-
-  /* Every proposal event — a new offer, an approval, a request to verify —
-     sends this same link with no id on it, so the list is as close as the
-     server lets us get. The "Waiting for me" chip is there for the rest. */
-  if (path === "/proposals") return "/proposals";
-
-  return null;
+  // ── A page this app calls the same thing ──────────────────────────
+  /* Two different wallets, and they were confused once: /tokens is a
+     department's token balance, which is what a low-balance alert is about;
+     /wallet is the person's own payout balance in rupees. */
+  const same: Record<string, Href> = {
+    "/agent": "/agent",
+    "/chat-projects": "/chat-projects",
+    "/freelancers": "/freelancers",
+    "/monitoring": "/monitoring",
+    "/payouts": "/payouts",
+    "/projects": "/projects",
+    /* The two words the id matchers above step over, because they are pages
+       and not records. Both have a screen here. */
+    "/requests/stats": "/requests/stats",
+    "/tickets/new": "/ticket/new",
+    "/tokens": "/tokens",
+    "/wallet": "/wallet",
+    "/welcome": "/welcome",
+  };
+  return same[path] ?? null;
 }
 
 /**
  * What the row says when there is nowhere to send it.
  *
- * This used to return null in every case, which turned the screen's "Web
- * only" pill and its explanation into dead code and left any row the app
- * could not open as a tap that did nothing and said nothing. The links the
- * backend emitted when it was written all resolved, so nothing showed it —
- * but the next kind the backend adds lands here before it lands in
- * `hrefFor`, which is the whole reason this exists.
- *
- * `hrefFor` is the authority: whatever it turns down has no screen here.
- * A notification carrying no link at all is just something we were told, and
- * promises nothing, so it says nothing.
+ * `hrefFor` is the authority: whatever it turns down has no screen here, and
+ * the row says so rather than being a tap that does nothing. A notification
+ * carrying no link at all is just something we were told. It promises
+ * nothing, so it says nothing.
  */
 export function unbuiltNote(n: Notification): string | null {
   if (n.id.startsWith(TRACKER)) return "This one is the Tracker's. Open it there.";

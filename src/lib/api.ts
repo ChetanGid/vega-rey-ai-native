@@ -1370,6 +1370,10 @@ export const api = {
   stats: () => call<{ total: Stat; byModel: Stat[]; byPerson: Stat[] }>("/requests/stats"),
   notifications: () => call<{ unreadCount: number; notifications: Notification[] }>("/notifications"),
   readAll: () => call("/notifications/read", post()),
+  /** One row, the moment it is opened — the same call with ids on it.
+   *  The website does this on every click, which is why a notification
+   *  you have acted on stops being unread there. */
+  readNotifications: (ids: string[]) => call("/notifications/read", post({ ids })),
 
   industries: () => call<{ industries: Industry[] }>("/org/industries"),
   industryBreakdown: (id: string) => call<IndustryBreakdown>(`/org/industries/${id}/breakdown`),

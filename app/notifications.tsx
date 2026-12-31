@@ -9,6 +9,7 @@ import {
   hrefFor,
   unbuiltNote,
   useMarkAllRead,
+  useMarkRead,
   useNotifications,
 } from "../src/lib/notifications";
 import { colors, hairline, space, type as t } from "../src/theme";
@@ -25,6 +26,7 @@ import { colors, hairline, space, type as t } from "../src/theme";
 export default function Notifications() {
   const { data, isPending, isError, error, refetch, trackerDown } = useNotifications();
   const markRead = useMarkAllRead();
+  const readOne = useMarkRead();
 
   const rows = data?.notifications ?? [];
   const unread = data?.unreadCount ?? 0;
@@ -98,7 +100,18 @@ export default function Notifications() {
                   <Text style={[t.label, st.day]}>{heading}</Text>
                 ) : null}
                 <Pressable
-                  onPress={href ? () => router.push(href) : undefined}
+                  onPress={
+                    href
+                      ? () => {
+                          /* Read it and open it, in that order — the same as
+                             the website. Opening the thing is what makes it
+                             read; leaving the dot behind makes the count a
+                             number nobody trusts. */
+                          readOne(n);
+                          router.push(href);
+                        }
+                      : undefined
+                  }
                   style={({ pressed }) => [
                     st.row,
                     newDay ? null : st.rule,
