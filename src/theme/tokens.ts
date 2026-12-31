@@ -127,7 +127,13 @@ export const type = {
     lineHeight: 14,
     letterSpacing: 0.8,
     textTransform: "uppercase" as const,
-    color: colors.dim,
+    /* `muted`, not `dim`. dim is 2.40 on the page and 2.10 on the wash — a
+       deliberate recession that works for a hairline or a decorative mark and
+       fails for text. This is the style on nearly every section heading in
+       the app, and a heading is read. muted is 5.44 on the page, 5.97 on a
+       card and 4.77 on the wash, so it clears AA at this weight everywhere it
+       is printed. */
+    color: colors.muted,
   },
   mono: { fontFamily: fonts.mono, fontSize: 13, lineHeight: 18, color: colors.muted },
 } as const;

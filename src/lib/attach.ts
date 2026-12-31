@@ -1,6 +1,7 @@
 import * as DocumentPicker from "expo-document-picker";
 import * as ImagePicker from "expo-image-picker";
 import * as FileSystem from "expo-file-system";
+import * as LegacyFileSystem from "expo-file-system/legacy";
 import * as Sharing from "expo-sharing";
 import { Platform } from "react-native";
 
@@ -42,27 +43,116 @@ function toBase64(buffer: ArrayBuffer): string {
   return out;
 }
 
-async function read(uri: string, name: string, mime: string, size?: number): Promise<Picked | string> {
-  const bytes = size ?? 0;
-  if (bytes > MAX_BYTES) return `"${name}" is larger than 25 MB.`;
+const reason = (e: unknown) => (e instanceof Error && e.message ? e.message : String(e));
+
+/** The file as base64, read by the platform rather than in JavaScript.
+ *
+ *  Two readers, because on Android a file that one of them will not open the
+ *  other often will. `expo-file-system`'s File class is the current one and
+ *  its `base64()` is a single native read-and-encode: faster than a loop over
+ *  a few hundred thousand bytes, and clear of the trap in its own
+ *  `arrayBuffer()`, which hands back `bytes.buffer` — the whole buffer behind
+ *  the array rather than the array's window onto it. Where those differ every
+ *  byte sent is wrong, and the first thing to notice would be whatever reads
+ *  the file at the far end. `readAsStringAsync` is the older API, still
+ *  shipped, and it takes the `file://` URI the document picker writes into the
+ *  cache. Neither wraps its output (Android passes NO_WRAP, iOS takes the
+ *  default), so it goes straight into JSON.
+ *
+ *  If both refuse, both reasons are carried out: one of them names the cause,
+ *  and there is no telling in advance which. */
+async function bytesAsBase64(uri: string): Promise<string> {
+  const refused: string[] = [];
+  /* This one first because it is the one that takes both kinds of URI. A
+     file:// path is what the picker writes when it copies into the cache;
+     a content:// URI is what comes back when it does not, and only this
+     reader goes through the content resolver to open it. */
   try {
-    const buffer = await new FileSystem.File(uri).arrayBuffer();
-    if (buffer.byteLength > MAX_BYTES) return `"${name}" is larger than 25 MB.`;
-    return {
-      name,
-      size: buffer.byteLength,
-      mime,
-      data: toBase64(buffer),
-      image: IMAGE.test(mime),
-    };
-  } catch {
-    return `"${name}" could not be read.`;
+    return await LegacyFileSystem.readAsStringAsync(uri, { encoding: "base64" });
+  } catch (e) {
+    refused.push(`read: ${reason(e)}`);
   }
+  try {
+    const file = new FileSystem.File(uri) as FileSystem.File & { base64?: () => Promise<string> };
+    if (typeof file.base64 === "function") return await file.base64();
+    return toBase64(await file.arrayBuffer());
+  } catch (e) {
+    refused.push(`file: ${reason(e)}`);
+  }
+  throw new Error(refused.join("; "));
 }
 
-/** A document of any kind. Returns the file, or the sentence to show instead. */
+/** What a base64 string weighs decoded, without decoding it. */
+function sizeOf(b64: string): number {
+  const pad = b64.endsWith("==") ? 2 : b64.endsWith("=") ? 1 : 0;
+  return Math.floor((b64.length * 3) / 4) - pad;
+}
+
+async function read(uri: string, name: string, mime: string, size?: number): Promise<Picked | string> {
+  if ((size ?? 0) > MAX_BYTES) return `"${name}" is larger than 25 MB.`;
+  let data: string;
+  try {
+    data = await bytesAsBase64(uri);
+  } catch (e) {
+    /* Why it failed is the whole of what is useful here — a file that is
+       gone, a permission, a URI the picker handed over that the reader will
+       not take. Folding all of them into one sentence leaves nobody, the
+       person or us, anything to act on. */
+    /* Also to the log. The sentence goes on the screen for the person, but
+       a reason read off a phone is a reason retyped by hand; in the terminal
+       it can be copied. */
+    console.warn(`[attach] could not read ${uri}`, e);
+    return `"${name}" could not be read — ${reason(e)}`;
+  }
+  const bytes = sizeOf(data);
+  if (bytes === 0) return `"${name}" is empty.`;
+  if (bytes > MAX_BYTES) return `"${name}" is larger than 25 MB.`;
+  return { name, size: bytes, mime, data, image: IMAGE.test(mime) };
+}
+
+/** A document of any kind. Returns the file, or the sentence to show instead.
+ *
+ *  Deliberately unfiltered, even where only some kinds are wanted. Android
+ *  file providers are not reliable about the MIME type they report — a PDF
+ *  out of Drive or a chat app often arrives as application/octet-stream —
+ *  and a picker that greys out the very file someone came to send is a worse
+ *  failure than one that takes it and says no afterwards. Whoever calls this
+ *  checks the name. */
 export async function pickDocument(): Promise<Picked | string | null> {
-  const picked = await DocumentPicker.getDocumentAsync({ copyToCacheDirectory: true });
+  /* On Android, do not let the picker copy the file anywhere first.
+   *
+   * Left to itself it writes a copy into the app's cache and hands back a
+   * file:// path to that. In a build of this app that is our own cache and
+   * reading it is allowed. Inside Expo Go it is *Expo Go's* cache —
+   * /data/user/0/host.exp.exponent/cache/DocumentPicker/… — and Expo Go
+   * replaces the permission service with one that confines each project to
+   * its own sandbox folder. The file is written and then refused to the very
+   * app that asked for it: "Missing 'READ' permission".
+   *
+   * Skipping the copy keeps the content:// URI the provider gave, and a
+   * content URI is readable unconditionally — no path is checked at all
+   * (FileSystemLegacyModule.kt: `uri.scheme == "content" -> EnumSet.of(READ)`).
+   * The intent is ACTION_OPEN_DOCUMENT, so the grant holds well past the read
+   * that follows, and it saves copying the file to read it once.
+   *
+   * iOS keeps the copy. There a URL that was not copied belongs to the
+   * document provider and wants security-scoped access to open, which the
+   * cache copy already settles. */
+  const copyToCacheDirectory = Platform.OS !== "android";
+  let picked: DocumentPicker.DocumentPickerResult;
+  try {
+    picked = await DocumentPicker.getDocumentAsync({ copyToCacheDirectory });
+  } catch (first) {
+    /* Either way of picking can fail on its own — the copy needs a provider
+       that will open the file, and going without it needs one that will hand
+       over a URI. Whichever was tried, try the other before giving up. */
+    try {
+      picked = await DocumentPicker.getDocumentAsync({ copyToCacheDirectory: !copyToCacheDirectory });
+    } catch (second) {
+      console.warn("[attach] the picker refused", first, second);
+      return `That file could not be opened — ${reason(second)}`;
+    }
+  }
   if (picked.canceled || !picked.assets?.[0]) return null;
   const a = picked.assets[0];
   return read(a.uri, a.name || "file", a.mimeType || "application/octet-stream", a.size ?? undefined);
@@ -131,19 +221,18 @@ export function paperMime(name: string | null) {
 }
 
 /**
- * Put a base64 paper where the phone can open it.
+ * Put bytes where the phone can open them.
  *
  * Returns null on success, or the sentence to show. A share sheet is used
  * rather than a viewer because there is no PDF viewer in this app and
  * shipping one to show two files would be the larger mistake; the sheet
  * offers whatever the phone already has.
  */
-export async function openPaper(name: string, data: string): Promise<string | null> {
+async function hand(name: string, mime: string, bytes: () => Promise<Uint8Array>): Promise<string | null> {
   try {
-    const mime = paperMime(name);
+    const type = mime || paperMime(name);
     if (Platform.OS === "web") {
-      const blob = new Blob([fromBase64(data) as unknown as BlobPart], { type: mime });
-      const url = URL.createObjectURL(blob);
+      const url = URL.createObjectURL(new Blob([(await bytes()) as unknown as BlobPart], { type }));
       window.open(url, "_blank");
       setTimeout(() => URL.revokeObjectURL(url), 30_000);
       return null;
@@ -151,11 +240,22 @@ export async function openPaper(name: string, data: string): Promise<string | nu
     const out = new FileSystem.File(FileSystem.Paths.cache, name || "paper");
     if (out.exists) out.delete();
     out.create();
-    out.write(fromBase64(data));
+    out.write(await bytes());
     if (!(await Sharing.isAvailableAsync())) return "This phone has nothing that can open that file.";
-    await Sharing.shareAsync(out.uri, { mimeType: mime });
+    await Sharing.shareAsync(out.uri, { mimeType: type });
     return null;
   } catch {
     return `"${name}" could not be opened.`;
   }
 }
+
+/** A base64 paper, as the JSON endpoints return one. */
+export const openPaper = (name: string, data: string) => hand(name, "", async () => fromBase64(data));
+
+/** Text the server built, such as a CSV export. */
+export const openText = (name: string, mime: string, text: string) =>
+  hand(name, mime, async () => new TextEncoder().encode(text));
+
+/** A file fetched as bytes, as the resume and task-file endpoints return one. */
+export const openBlob = (name: string, mime: string, blob: Blob) =>
+  hand(name, mime, async () => new Uint8Array(await blob.arrayBuffer()));

@@ -41,9 +41,12 @@ export const ROLES = [
   { id: "DEVOPS", label: "DevOps", scope: "COMPANY", what: "Runs deployments" },
 ] as const;
 
-export function useStructure() {
+/* `of` names another company. Without it this is my own, which is what every
+   caller wanted until the Industries drill-down let somebody add a person to
+   a company they do not sit in. */
+export function useStructure(of?: string) {
   const { me } = useAuth();
-  const companyId = me?.company.id ?? "";
+  const companyId = of || me?.company.id || "";
   const q = useQuery({
     queryKey: keys.people(companyId),
     queryFn: () => api.structure(companyId),
@@ -66,9 +69,9 @@ export function useStructure() {
   return { ...q, departments, employees: q.data?.employees ?? [], canManage: !!q.data?.canManage };
 }
 
-export function useDesignations() {
+export function useDesignations(of?: string) {
   const { me } = useAuth();
-  const companyId = me?.company.id ?? "";
+  const companyId = of || me?.company.id || "";
   const q = useQuery({
     queryKey: keys.designations(companyId),
     queryFn: () => api.designations(companyId),
@@ -83,13 +86,16 @@ export function useDesignations() {
   return { ...q, designations };
 }
 
-export function usePeopleActions() {
+export function usePeopleActions(of?: string) {
   const qc = useQueryClient();
   const { me } = useAuth();
-  const companyId = me?.company.id ?? "";
+  const companyId = of || me?.company.id || "";
   const done = () => {
     void qc.invalidateQueries({ queryKey: keys.people(companyId) });
     void qc.invalidateQueries({ queryKey: ["people"] });
+    // The org sheet lists the same person, under their seat; its key starts
+    // with "org", which is also what the tree and the industries use.
+    void qc.invalidateQueries({ queryKey: ["org"] });
   };
 
   const add = useMutation({

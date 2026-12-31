@@ -80,8 +80,13 @@ export function SentBar({
     void notifyRequestDone(
       r.status === "FAILED" ? "Vega Rey could not answer" : "Your request finished",
       parts.join(" · ") || "Tap to read it.",
+      /* Where "tap to read it" goes. The conversation, not the request:
+         it is where the answer is written, and it is the link the server's
+         own outbox uses for every other request event (request.answered,
+         .accepted, .failed all link to /chat/:conversationId). */
+      `/chat/${conversationId}`,
     );
-  }, [settled, r, qc]);
+  }, [settled, r, qc, conversationId]);
 
   if (phase === "undo") {
     return (

@@ -253,7 +253,7 @@ export default function Requests() {
             ) : undefined
           }
           renderItem={({ item, index }) => (
-            <RequestRowView row={item} first={index === 0 && !sent} mine={item.id === sent?.id} />
+            <RequestRowView row={item} first={index === 0 && !sent} justSent={item.id === sent?.id} />
           )}
           keyboardShouldPersistTaps="handled"
           windowSize={9}
@@ -287,7 +287,16 @@ export default function Requests() {
    and gets no badge. */
 const TYPE_LABEL: Record<string, string | undefined> = { TASK: "Task", MENTION: "@ question" };
 
-function RequestRowView({ row, first, mine }: { row: RequestRow; first: boolean; mine?: boolean }) {
+function RequestRowView({
+  row,
+  first,
+  /** The one this screen has just put out: a beat of wash, then nothing. */
+  justSent,
+}: {
+  row: RequestRow;
+  first: boolean;
+  justSent?: boolean;
+}) {
   const { me } = useAuth();
   const open = OPEN_STATUSES.includes(row.status);
   /* Your own name on every row of your own questions is a column of "Founder"
@@ -296,7 +305,7 @@ function RequestRowView({ row, first, mine }: { row: RequestRow; first: boolean;
   const tone = row.status === "FAILED" ? "warn" : open ? "accent" : "ok";
   return (
     <Row
-      highlight={mine}
+      highlight={justSent}
       first={first}
       title={plainTitle(row.description)}
       /* allocatedTo.label, not modelChoice: the choice is an enum the server

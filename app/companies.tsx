@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
-import { router, Stack } from "expo-router";
+import { router, Stack, useLocalSearchParams } from "expo-router";
 import {
   Button,
   Empty,
@@ -36,7 +36,10 @@ import { colors, hairline, space, type as t } from "../src/theme";
 export default function Companies() {
   const { me } = useAuth();
   const online = useOnline();
-  const [industryId, setIndustryId] = useState("");
+  /* The website links here from one industry, naming it in the query; the
+     chip below is the same filter, so it starts where the link pointed. */
+  const { industry } = useLocalSearchParams<{ industry?: string }>();
+  const [industryId, setIndustryId] = useState(industry ?? "");
   const [adding, setAdding] = useState(false);
 
   const industries = useIndustries();

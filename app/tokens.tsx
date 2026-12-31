@@ -154,10 +154,13 @@ function WalletRow({
     <Row
       first={first}
       title={parent ? `${parent} \u203a ${w.departmentName}` : w.departmentName}
-      meta={[manyCompanies ? w.companyName : null, w.used30d ? `${fmtTokens(w.used30d)} used in 30 days` : null]
+      meta={[
+        w.mine ? "Yours" : null,
+        manyCompanies ? w.companyName : null,
+        w.used30d ? `${fmtTokens(w.used30d)} used in 30 days` : null,
+      ]
         .filter(Boolean)
         .join(" · ")}
-      highlight={w.mine}
       onPress={() => router.push({ pathname: "/tokens/[id]", params: { id: w.departmentId } })}
       right={
         <View style={{ alignItems: "flex-end", gap: 4 }}>

@@ -16,7 +16,7 @@
     },
     "preview": {
       "distribution": "internal",
-      "env": {
+      "env": {   
         "EXPO_PUBLIC_API_URL": "https://vegarey.ai"
       },
       "android": {
@@ -39,7 +39,6 @@
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "http://10.228.101.201:5100"
       },
       "credentialsSource": "local"
     },

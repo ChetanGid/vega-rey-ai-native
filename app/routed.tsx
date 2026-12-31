@@ -91,7 +91,6 @@ function Item({ item, first }: { item: RoutedItem; first: boolean }) {
       /* Who asked and which department it was read as, in that order: you
          answer a person, and the department is why it came to you. */
       meta={`${item.ref} · ${item.asker?.fullName ?? "Someone"}${item.department?.name ? ` · ${item.department.name}` : ""}`}
-      highlight={live}
       onPress={() => router.push({ pathname: "/routed/[id]", params: { id: item.id } })}
       right={
         <View style={{ alignItems: "flex-end", gap: 4 }}>

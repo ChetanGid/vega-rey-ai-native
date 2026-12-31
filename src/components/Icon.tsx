@@ -23,6 +23,9 @@ const PATHS = {
   faceId:
     "M4 8.5V6a2 2 0 0 1 2-2h2.5M20 8.5V6a2 2 0 0 0-2-2h-2.5M4 15.5V18a2 2 0 0 0 2 2h2.5M20 15.5V18a2 2 0 0 1-2 2h-2.5M9 10v2M15 10v2M9.5 15.5s1 1 2.5 1 2.5-1 2.5-1",
   chevron: "m9 6 6 6-6 6",
+  /* The same stroke mirrored about x=12. A component cannot flip a glyph
+     here — Icon takes no style — so the other direction is its own path. */
+  chevronBack: "m15 6-6 6 6 6",
   clock: "M12 7v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z",
   eye: "M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Zm9.5 2.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z",
   eyeOff: "M4 4l16 16M9.9 5.8A9.8 9.8 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a17 17 0 0 1-3.2 4.1M6.5 7.9A17 17 0 0 0 2.5 12S6 18.5 12 18.5c.9 0 1.7-.1 2.5-.4M9.9 9.9a2.5 2.5 0 0 0 3.4 3.4",
@@ -87,6 +90,21 @@ const PATHS = {
   /* Three rules, for "show me all of them". Shorter at the foot so it reads
      as a list that continues rather than a stack of equal bars. */
   list: "M4.5 7.5h15M4.5 12h15M4.5 16.5h9",
+  /* Save a copy of something: an arrow onto a line, not a cloud. */
+  download: "M12 4v11m-4-4 4 4 4-4M5 19.5h14",
+  /* The three ways in on the "Create an account" screen. A head and
+     shoulders, a building, a case: each drawn in the same 4..20 box so the
+     three cards read as one row and not three sizes. `addPerson` already
+     exists and is not these — it carries a plus, which means "add someone
+     to your team", not "this is a person". */
+  person: "M15.5 8.5a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0ZM4.5 19.5c0-3.4 3.2-5.2 7.5-5.2s7.5 1.8 7.5 5.2",
+  building:
+    "M4.5 19.5V6.5a1 1 0 0 1 1-1h7a1 1 0 0 1 1 1v13M13.5 19.5V11h5a1 1 0 0 1 1 1v7.5M4 19.5h16M7.5 9h3M7.5 12.5h3M7.5 16h3",
+  briefcase: "M4.5 8.5h15v10h-15ZM9 8.5V6.5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M4.5 13h15",
+  /* The freelancer tab bar. A board of panes, and a wallet with its flap —
+     both inside 4..20 like the rest, so they sit level with briefcase. */
+  board: "M4.5 5.5h6v6h-6zM13.5 5.5h6v4h-6zM4.5 14.5h6v4h-6zM13.5 12.5h6v6h-6z",
+  wallet: "M4.5 8a1.5 1.5 0 0 1 1.5-1.5h11A1.5 1.5 0 0 1 18.5 8M4.5 8v9A1.5 1.5 0 0 0 6 18.5h12a1.5 1.5 0 0 0 1.5-1.5v-2.5M4.5 8h13.5a1.5 1.5 0 0 1 1.5 1.5V12h-4a1.5 1.5 0 0 0 0 3h4",
 } as const;
 
 export type IconName = keyof typeof PATHS;

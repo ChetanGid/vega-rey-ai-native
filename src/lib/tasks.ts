@@ -1,3 +1,4 @@
+import { Platform } from "react-native";
 import * as DocumentPicker from "expo-document-picker";
 import * as FileSystem from "expo-file-system";
 import { fmtDay, type TaskDetail } from "./api";
@@ -90,7 +91,19 @@ export const toDay = (iso: string | null | undefined): string => {
  * same four lines.
  */
 export async function pickFile(): Promise<{ name: string; mime: string; body: Blob | ArrayBuffer } | null> {
-  const picked = await DocumentPicker.getDocumentAsync({ copyToCacheDirectory: true });
+  /* No cache copy on Android, for the reason attach.ts sets out at length:
+     the picker copies into the *host* app's cache, and under Expo Go that is
+     a directory this process may not read — the copy succeeds and every read
+     of it is refused. The content:// URI the picker hands back needs no copy
+     and no permission. Fall back the other way round for a provider that will
+     not hand one over. */
+  const copyToCacheDirectory = Platform.OS !== "android";
+  let picked: DocumentPicker.DocumentPickerResult;
+  try {
+    picked = await DocumentPicker.getDocumentAsync({ copyToCacheDirectory });
+  } catch {
+    picked = await DocumentPicker.getDocumentAsync({ copyToCacheDirectory: !copyToCacheDirectory });
+  }
   if (picked.canceled || !picked.assets?.[0]) return null;
   const a = picked.assets[0];
   let body: Blob | ArrayBuffer;

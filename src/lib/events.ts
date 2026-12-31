@@ -26,7 +26,11 @@ import { useAuth } from "./auth";
  */
 export function useLiveEvents() {
   const qc = useQueryClient();
-  const { status } = useAuth();
+  const { status, freelancer } = useAuth();
+  /* Two streams, one per kind of account, and a session is only ever one of
+     them. /events is staff-only; a freelancer opening it would be refused
+     every second, with a widening gap, for as long as the app was open. */
+  const free = !!freelancer;
 
   useEffect(() => {
     if (status !== "signedIn") return;
@@ -41,10 +45,19 @@ export function useLiveEvents() {
         abort = new AbortController();
         try {
           await readStream(
-            "/events",
+            free ? "/freelancer/events" : "/events",
             (event) => {
               if (event === "ready") {
                 wait = 1000;
+                return;
+              }
+              if (free) {
+                /* A freelancer's channel carries their own work. The board
+                   and the bids are what change under them, and the bell is
+                   what says why. */
+                void qc.invalidateQueries({ queryKey: keys.freelancerNotifications });
+                void qc.invalidateQueries({ queryKey: keys.board });
+                void qc.invalidateQueries({ queryKey: keys.myBids });
                 return;
               }
               if (event === "request") {
@@ -83,5 +96,5 @@ export function useLiveEvents() {
       sub.remove();
       abort?.abort();
     };
-  }, [status, qc]);
+  }, [status, free, qc]);
 }

@@ -84,7 +84,6 @@ export default function Org() {
                     ? `${ind.ministerCount} ${ind.ministerCount === 1 ? "minister" : "ministers"}`
                     : "no minister",
                 ].join(" · ")}
-                highlight={!!ind.companyCount}
                 onPress={() => router.push({ pathname: "/org/[industry]", params: { industry: ind.id } })}
                 onLongPress={
                   canEdit

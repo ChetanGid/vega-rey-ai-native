@@ -5,6 +5,9 @@ import { router, Stack, useLocalSearchParams } from "expo-router";
 import { Button, Empty, errorParts, ErrorState, Loading, OfflineBar, Pill, Row, Screen, Section, Stat } from "../../../src/components/ui";
 import { useOnline } from "../../../src/lib/useOnline";
 import { Chip, chipRow } from "../../../src/components/Sheet";
+import { AddPerson } from "../../../src/components/AddPerson";
+import { AddDepartment } from "../../../src/components/AddDepartment";
+import { CompanySheet } from "../../../src/components/CompanySheet";
 import { AssignSheet } from "../../../src/components/AssignSheet";
 import { api, errorText, type IndustryBreakdownTeamPerson } from "../../../src/lib/api";
 import { useAuth } from "../../../src/lib/auth";
@@ -50,8 +53,27 @@ export default function CompanyScreen() {
   });
   const industryId = industry || owner.data?.company.industry.id || "";
   const q = useBreakdown(industryId);
+  /* The sheet summary, which the website prints on this page rather than
+     behind the member list — the seat counts, the hiring waves, the costs.
+     Same call the Members screen makes and under the same key, so the two
+     share one cache entry: fetching it here makes Members open on data it
+     already has instead of a spinner.
+
+     The screen does not wait on it. It is a summary beside the structure,
+     not the structure, and a company whose sheet nobody has written still
+     has departments worth reading. */
+  const sheet = useQuery({
+    queryKey: keys.companyMembers(id),
+    queryFn: () => api.companyMembers(id),
+    enabled: !!id,
+  });
+
   const [cut, setCut] = useState<"teams" | "positions">("teams");
   const [assigning, setAssigning] = useState<{ id: string; name: string } | null>(null);
+  /* Adding to *this* company, which is not always my own: both sheets are
+     told which, or they would offer my company's departments. */
+  const [addingPerson, setAddingPerson] = useState(false);
+  const [addingDept, setAddingDept] = useState(false);
 
   const company = useMemo(
     () => (q.data?.companies ?? []).find((c) => c.id === id),
@@ -86,10 +108,28 @@ export default function CompanyScreen() {
           />
         }
       >
-        {q.isPending || owner.isPending ? (
+        {/* isLoading, never isPending.
+            A query that is turned off does not resolve — it sits in `pending`
+            for the life of the screen, so `owner.isPending` is true forever
+            whenever `owner` is disabled, which is every time this screen is
+            opened from an industry. That is the normal way in, and it left
+            the company spinning under its own name with the data already
+            fetched and sitting beside it. isLoading is pending *and*
+            fetching, so a disabled query reads as false, which is the
+            question being asked here. */}
+        {q.isLoading || owner.isLoading ? (
           <Loading />
         ) : q.isError ? (
           <ErrorState message={errorText(q.error)} {...errorParts(q.error)} onRetry={() => void q.refetch()} />
+        ) : owner.isError ? (
+          /* Only reachable when no industry was passed: the lookup that would
+             have told us which one failed, so say that rather than claim the
+             company is not in an industry we never learnt. */
+          <ErrorState
+            message={errorText(owner.error)}
+            {...errorParts(owner.error)}
+            onRetry={() => void owner.refetch()}
+          />
         ) : !company ? (
           <Empty title="Not in this industry" body="The company may have moved, or the link is old." />
         ) : (
@@ -100,6 +140,33 @@ export default function CompanyScreen() {
               <Stat label="Teams with a leader" value={`${led} of ${teams.length}`} />
               {company.ownerName ? <Stat label="Owner" value={company.ownerName} /> : null}
             </View>
+
+            <CompanySheet about={sheet.data?.about} />
+
+            <Section label="Everybody on the books">
+              <Row
+                first
+                title="Members"
+                meta={
+                  sheet.data
+                    ? `${sheet.data.members.length} positions, filled and waiting`
+                    : "Every seat, filled or waiting"
+                }
+                meta2="Search, filter by department or status, and open any record"
+                onPress={() => router.push({ pathname: "/org/members/[company]", params: { company: id } })}
+              />
+            </Section>
+
+            {company.canManage ? (
+              <View style={{ flexDirection: "row", gap: space.sm, paddingHorizontal: space.lg, paddingTop: space.md }}>
+                <View style={{ flex: 1 }}>
+                  <Button variant="secondary" icon="addPerson" label="Add person" onPress={() => setAddingPerson(true)} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Button variant="secondary" icon="plus" label="Add department" onPress={() => setAddingDept(true)} />
+                </View>
+              </View>
+            ) : null}
 
             <View style={[chipRow, { paddingHorizontal: space.lg, paddingTop: space.lg }]}>
               <Chip label="By team" on={cut === "teams"} onPress={() => setCut("teams")} small />
@@ -125,7 +192,6 @@ export default function CompanyScreen() {
                     {tm.leader ? (
                       <Row
                         first
-                        highlight
                         title={tm.leader.fullName}
                         meta={`${tm.leader.designationName} · leads this team`}
                         onPress={() => router.push({ pathname: "/person/[id]", params: { id: tm.leader!.id } })}
@@ -207,6 +273,22 @@ export default function CompanyScreen() {
           setAssigning(null);
           router.push({ pathname: "/task/[id]", params: { id: task.id } });
         }}
+      />
+      <AddPerson
+        visible={addingPerson}
+        companyId={id}
+        onClose={() => setAddingPerson(false)}
+        onAdded={() => {
+          setAddingPerson(false);
+          void q.refetch();
+        }}
+      />
+
+      <AddDepartment
+        visible={addingDept}
+        companyId={id}
+        onClose={() => setAddingDept(false)}
+        onAdded={() => void q.refetch()}
       />
     </Screen>
   );
