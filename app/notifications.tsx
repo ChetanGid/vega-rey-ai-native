@@ -24,7 +24,7 @@ import { colors, hairline, space, type as t } from "../src/theme";
  * Every row carries a link written by the server, so the bell is also how the
  * approval screen is reached — there is no approvals list in this app yet. */
 export default function Notifications() {
-  const { data, isPending, isError, error, refetch, trackerDown } = useNotifications();
+  const { data, kind, loading, isError, error, refetch, trackerDown } = useNotifications();
   const markRead = useMarkAllRead();
   const readOne = useMarkRead();
 
@@ -76,14 +76,18 @@ export default function Notifications() {
         </Text>
       ) : null}
 
-      {isPending ? (
+      {loading ? (
         <Skeleton rows={6} />
       ) : isError ? (
         <ErrorState message={errorText(error)} {...errorParts(error)} onRetry={() => void refetch()} />
       ) : rows.length === 0 ? (
         <Empty
           title="Nothing to tell you"
-          body="When someone answers a question, gives you a task or sends a proposal your way, it lands here."
+          body={
+            kind === "freelancer"
+              ? "When a bid of yours is picked, an award needs answering, work comes back or money is paid, it lands here."
+              : "When someone answers a question, gives you a task or sends a proposal your way, it lands here."
+          }
         />
       ) : (
         <ScrollView contentContainerStyle={{ paddingBottom: space.xxl }}>

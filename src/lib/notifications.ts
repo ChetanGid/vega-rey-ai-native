@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type Href } from "expo-router";
 import { api, type Notification } from "./api";
+import { useAuth } from "./auth";
 import { keys } from "./query";
 
 /* The bell.
@@ -36,9 +37,13 @@ import { keys } from "./query";
  * difference between "nothing to show" and an error on a screen whose whole
  * job is to be reliable. */
 export function useTrackerStatus() {
+  /* Staff only. The Tracker is a colleague's tool and a freelancer has no
+     session for it, so asking would be a 401 on every bell they open. */
+  const { freelancer, status } = useAuth();
   return useQuery({
     queryKey: keys.trackerStatus,
     queryFn: () => api.trackerStatus(),
+    enabled: status === "signedIn" && !freelancer,
     // Whether another service is wired up does not change minute to minute.
     staleTime: 5 * 60_000,
     retry: false,
@@ -49,15 +54,44 @@ export function useTrackerStatus() {
  *  send its read receipt. */
 const TRACKER = "tracker:";
 
+/** Which bell this session has. The two are separate feeds on separate
+ *  endpoints, and a session is only ever one of them. */
+function useFeed() {
+  const { freelancer, status } = useAuth();
+  const on = status === "signedIn";
+  return { staff: on && !freelancer, free: on && !!freelancer };
+}
+
+/* The bell, for whichever kind of account is signed in.
+ *
+ * Two feeds, never both. Staff read /notifications and have the Tracker's
+ * own feed folded in beside it; a freelancer reads /freelancer/notifications
+ * and has no Tracker. They are not two views of one list: the staff endpoint
+ * 401s for a freelancer, so a freelancer's bell was empty until this existed
+ * — every bid picked, every award to answer, every payment, unsaid.
+ *
+ * One hook rather than two, because every caller — the bell, the screen, the
+ * row in the profile tab — wants "this person's notifications" and should
+ * not have to know which kind of person is holding the phone.
+ */
 export function useNotifications() {
-  const status = useTrackerStatus();
-  const allowed = !!status.data?.allowed;
+  const { staff, free } = useFeed();
+  const trackerStatus = useTrackerStatus();
+  const allowed = staff && !!trackerStatus.data?.allowed;
 
   const own = useQuery({
     queryKey: keys.notifications,
     queryFn: () => api.notifications(),
+    enabled: staff,
     /* The bell is the one place where being a minute stale is visible, and it
        is cheap: one row set, no joins. */
+    staleTime: 30_000,
+  });
+
+  const mine = useQuery({
+    queryKey: keys.freelancerNotifications,
+    queryFn: () => api.freelancerNotifications(),
+    enabled: free,
     staleTime: 30_000,
   });
 
@@ -72,17 +106,19 @@ export function useNotifications() {
     retry: false,
   });
 
-  const data = own.data
+  const feed = free ? mine : own;
+
+  const data = feed.data
     ? {
-        unreadCount: own.data.unreadCount + (tracker.data?.unread ?? 0),
+        unreadCount: feed.data.unreadCount + (tracker.data?.unread ?? 0),
         notifications: [
-          ...own.data.notifications,
+          ...feed.data.notifications,
           ...(tracker.data?.notifications ?? []).map(
             (n): Notification => ({
               id: `${TRACKER}${n.id}`,
               // Prefixed because the two feeds share a list and "Reminder"
               // on its own does not say which app is reminding you.
-              title: `Tracker · ${n.title}`,
+              title: `Tracker \u00b7 ${n.title}`,
               body: n.body,
               /* The tracker's links are its own app's routes and this app
                  has no screen for any of them; a row with no link says so
@@ -98,11 +134,17 @@ export function useNotifications() {
 
   return {
     data,
-    isPending: own.isPending,
-    isError: own.isError,
-    error: own.error,
+    /** Which bell this is. The screen says different things when it is empty,
+     *  because the two accounts are told about different work. */
+    kind: free ? ("freelancer" as const) : ("staff" as const),
+    /* isLoading, never isPending: whichever feed this session does not use is
+       disabled, and a disabled query sits in `pending` for the life of the
+       screen. */
+    loading: feed.isLoading,
+    isError: feed.isError,
+    error: feed.error,
     refetch: () => {
-      void own.refetch();
+      void feed.refetch();
       if (allowed) void tracker.refetch();
     },
     /** True when the tracker is wired up but its feed would not load. */
@@ -125,10 +167,11 @@ export function useNotifications() {
  */
 export function useMarkRead() {
   const qc = useQueryClient();
+  const { free } = useFeed();
+
   return (n: Notification) => {
     if (n.readAt) return;
     const now = new Date().toISOString();
-    const mark = (x: Notification) => (x.id === n.id ? { ...x, readAt: now } : x);
 
     if (n.id.startsWith(TRACKER)) {
       qc.setQueryData<{ unread: number; notifications: { id: string; read: boolean }[] }>(
@@ -147,42 +190,50 @@ export function useMarkRead() {
       return;
     }
 
-    qc.setQueryData<{ unreadCount: number; notifications: Notification[] }>(keys.notifications, (old) =>
-      old ? { unreadCount: Math.max(0, old.unreadCount - 1), notifications: old.notifications.map(mark) } : old,
+    const key = free ? keys.freelancerNotifications : keys.notifications;
+    qc.setQueryData<{ unreadCount: number; notifications: Notification[] }>(key, (old) =>
+      old
+        ? {
+            unreadCount: Math.max(0, old.unreadCount - 1),
+            notifications: old.notifications.map((x) => (x.id === n.id ? { ...x, readAt: now } : x)),
+          }
+        : old,
     );
-    void api.readNotifications([n.id]).catch(() => null);
+    void (free ? api.freelancerReadNotifications([n.id]) : api.readNotifications([n.id])).catch(() => null);
   };
 }
 
 export function useMarkAllRead() {
   const qc = useQueryClient();
+  const { staff, free } = useFeed();
+  const key = free ? keys.freelancerNotifications : keys.notifications;
+
   return useMutation({
-    /* Both feeds, or the count stays stubbornly above zero after "Mark all
-       read" — which is exactly the bug that makes people stop trusting a
-       badge. The tracker half is allowed to fail on its own. */
+    /* Both feeds for staff, or the count stays stubbornly above zero after
+       "Mark all read" — which is exactly the bug that makes people stop
+       trusting a badge. The tracker half is allowed to fail on its own, and
+       a freelancer has no tracker half. */
     mutationFn: async () => {
-      const mine = await api.readAll();
-      await api.trackerRead().catch(() => null);
-      return mine;
+      const done = await (free ? api.freelancerReadAll() : api.readAll());
+      if (staff) await api.trackerRead().catch(() => null);
+      return done;
     },
     onSuccess: () => {
       /* Mark the cache read rather than refetching: the server has just told us
          it marked everything, and the list itself does not change. */
-      qc.setQueryData<{ unreadCount: number; notifications: Notification[] }>(
-        keys.notifications,
-        (old) =>
-          old
-            ? {
-                unreadCount: 0,
-                notifications: old.notifications.map((n) => ({
-                  ...n,
-                  readAt: n.readAt ?? new Date().toISOString(),
-                })),
-              }
-            : old,
+      qc.setQueryData<{ unreadCount: number; notifications: Notification[] }>(key, (old) =>
+        old
+          ? {
+              unreadCount: 0,
+              notifications: old.notifications.map((n) => ({
+                ...n,
+                readAt: n.readAt ?? new Date().toISOString(),
+              })),
+            }
+          : old,
       );
-      void qc.invalidateQueries({ queryKey: keys.notifications });
-      void qc.invalidateQueries({ queryKey: keys.trackerNotifications });
+      void qc.invalidateQueries({ queryKey: key });
+      if (staff) void qc.invalidateQueries({ queryKey: keys.trackerNotifications });
     },
   });
 }

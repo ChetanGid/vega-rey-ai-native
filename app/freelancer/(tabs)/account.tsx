@@ -17,6 +17,7 @@ import {
 import { useAuth } from "../../../src/lib/auth";
 import { fileSize, openBlob, pickDocument } from "../../../src/lib/attach";
 import { useFlash } from "../../../src/lib/flash";
+import { useNotifications } from "../../../src/lib/notifications";
 import { keys } from "../../../src/lib/query";
 import { colors, fonts, hairline, radius, space, type as t } from "../../../src/theme";
 
@@ -145,6 +146,7 @@ function patchFrom(f: ResumeFields, picked: Set<FoundKey>, me: FreelancerMe): Fr
  * sees before approving; Signing in and The agreement only you ever touch. */
 export default function Profile() {
   const { freelancer, signOut } = useAuth();
+  const unread = useNotifications().data?.unreadCount ?? 0;
   const qc = useQueryClient();
   const say = useFlash();
   const [opening, setOpening] = useState(false);
@@ -287,6 +289,16 @@ export default function Profile() {
             )}
           </Section>
         ) : null}
+
+        <Section label="INBOX">
+          <Row
+            first
+            title="Notifications"
+            meta="Everything the app has told you"
+            onPress={() => router.push("/notifications")}
+            right={unread > 0 ? <Pill label={`${unread} new`} tone="accent" /> : undefined}
+          />
+        </Section>
 
         <Section label="ALL OF YOUR PROFILE">
           <Row

@@ -1602,6 +1602,17 @@ export const api = {
 
   freelancerMe: () => call<{ me: FreelancerMe }>("/freelancer/me"),
 
+  /* A freelancer's own bell. A second feed, not a view of the first:
+     /notifications is staff-only and 401s for them, and everything a
+     freelancer is told — a bid picked, an award to answer, work sent
+     back, money paid — is written here instead. Same three calls and
+     the same row shape, under /freelancer. */
+  freelancerNotifications: () =>
+    call<{ unreadCount: number; notifications: Notification[] }>("/freelancer/notifications"),
+  freelancerReadAll: () => call("/freelancer/notifications/read", post()),
+  freelancerReadNotifications: (ids: string[]) =>
+    call("/freelancer/notifications/read", post({ ids })),
+
   /** A patch, not a put: send the fields this screen owns and nothing else. */
   freelancerUpdateProfile: (body: FreelancerProfileBody) =>
     call<{ me: FreelancerMe }>("/freelancer/me", send("PATCH", body)),

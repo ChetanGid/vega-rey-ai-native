@@ -212,5 +212,6 @@ export const keys = {
   board: ["freelancer", "board"] as const,
   boardTicket: (id: string) => ["freelancer", "board", id] as const,
   myBids: ["freelancer", "bids"] as const,
+  freelancerNotifications: ["freelancer", "notifications"] as const,
   myWallet: ["freelancer", "wallet"] as const,
 };

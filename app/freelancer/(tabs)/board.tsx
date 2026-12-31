@@ -3,6 +3,7 @@ import { RefreshControl, ScrollView, TextInput, View } from "react-native";
 import { router } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
 import { Empty, ErrorState, errorParts, LargeTitle, OfflineBar, Pill, Row, Screen, Skeleton } from "../../../src/components/ui";
+import { Bell } from "../../../src/components/Bell";
 import { Chip, chipRow } from "../../../src/components/Sheet";
 import { api, errorText, fmtDay, type BoardTicket } from "../../../src/lib/api";
 import { useAuth } from "../../../src/lib/auth";
@@ -51,7 +52,7 @@ export default function BoardScreen() {
   if (freelancer && !freelancer.boardOpen) {
     return (
       <Screen>
-        <LargeTitle title="The board" kicker="NOT YET" />
+        <LargeTitle title="The board" kicker="NOT YET" right={<Bell />} />
         <Empty
           title={freelancer.status === "SUSPENDED" ? "Your account is stopped" : "Waiting on a leader"}
           body={
@@ -68,7 +69,7 @@ export default function BoardScreen() {
   return (
     <Screen>
       {!online ? <OfflineBar /> : null}
-      <LargeTitle title="Open tickets" kicker="WORK OPEN TO YOU" />
+      <LargeTitle title="Open tickets" kicker="WORK OPEN TO YOU" right={<Bell />} />
 
       <View style={{ paddingHorizontal: space.xl, marginBottom: space.md }}>
         <TextInput
