@@ -284,6 +284,82 @@ export function hrefFor(link: string | null): Href | null {
     return id && !notIds.includes(id) ? id : null;
   };
 
+  /* The org tree.
+   *
+   * The one part of the website whose position lives in the query rather
+   * than the path:
+   *
+   *   /industries?industry=&minister=&company=&department=&seat=
+   *
+   * One screen there, four here - /org, the industry, the company, its org
+   * sheet. So the query is not decoration in this app, it is the whole of
+   * the destination, and matching only the path (which is what this did)
+   * put every notification about a company, a department or a seat on the
+   * list of industries, however deep the thing it named actually sat.
+   *
+   * Deliberately generous about spelling. The query form above is the one
+   * the website reads, and it is the only one that could be verified: no
+   * copy of the server to hand writes an industry link at all, so what it
+   * writes in production cannot be read off anything here. Rather than match
+   * one spelling and send the rest to "Web only", this also takes the ids
+   * from the path, and under either naming convention, so a link lands in
+   * the right place whichever of these the server turns out to emit:
+   *
+   *   /industries?industry=i&company=c&seat=s
+   *   /industries?industryId=i&companyId=c&seatId=s
+   *   /industries/i
+   *   /industries/i/companies/c
+   *   /industries/i/c?seat=s
+   *   /companies/c
+   *
+   * `minister` is ignored on purpose: on the website it only picks out a
+   * name already on screen, and there is no screen here it would change. */
+  const org = /^\/(industries|companies)(?:\/(.+))?$/.exec(path);
+  if (org) {
+    const page = org[1];
+    /* Segments that name the shape of the URL rather than a record. They
+       turn up in the website's own API paths (/industries/:id/breakdown)
+       and would otherwise be read as an id. */
+    const WORDS = ["companies", "company", "members", "breakdown", "seats", "positions", "employees"];
+    const parts = (org[2] ?? "").split("/").filter((p) => p && !WORDS.includes(p));
+
+    /* The query first: it is the form the website writes and the one
+       spelling known to be right. The path only fills what it left. */
+    const industry = q("industry", "industryId") ?? (page === "industries" ? parts[0] : null) ?? null;
+    const company = q("company", "companyId") ?? (page === "companies" ? parts[0] : parts[1]) ?? null;
+    const seat = q("seat", "seatId", "position", "positionId", "member", "memberId");
+    const department = q("department", "departmentId", "team", "teamId");
+
+    /* Deepest first: the deepest thing the link names is what the
+       notification is about.
+
+       A seat or a department is a row of the org sheet, so both are carried
+       through and it opens where the website would - that record open, or
+       that department picked. `seat` is the member id the sheet already keys
+       its rows by: the website compares the same value to the same field of
+       the same endpoint (/org/companies/:id/members). */
+    if (company && (seat || department)) {
+      return {
+        pathname: "/org/members/[company]",
+        params: { company, ...(seat ? { seat } : {}), ...(department ? { department } : {}) },
+      };
+    }
+    /* The company itself. `industry` rides along when the link has it: the
+       company screen can find its own industry without it, but that costs an
+       extra round trip it does not need to make. */
+    if (company) {
+      return { pathname: "/org/company/[id]", params: { id: company, ...(industry ? { industry } : {}) } };
+    }
+    /* No company named, so the two pages part company. /companies is every
+       company at once with an industry chip - the website links there from
+       an industry ("Company details") - and /industries is the tree. */
+    if (page === "companies") {
+      return industry ? { pathname: "/companies", params: { industry } } : "/companies";
+    }
+    if (industry) return { pathname: "/org/[industry]", params: { industry } };
+    return "/org";
+  }
+
   // ── One record ────────────────────────────────────────────────────
   const chat = idAfter("chat");
   if (chat) return { pathname: "/chat/[id]", params: { id: chat } };
@@ -318,9 +394,6 @@ export function hrefFor(link: string | null): Href | null {
   const person = idAfter("employees");
   if (person) return { pathname: "/person/[id]", params: { id: person } };
 
-  const industry = idAfter("industries");
-  if (industry) return { pathname: "/org/[industry]", params: { industry } };
-
   const freelanceTicket = /^\/freelancer\/tickets\/([^/]+)$/.exec(path)?.[1];
   if (freelanceTicket) return { pathname: "/freelancer/ticket/[id]", params: { id: freelanceTicket } };
 
@@ -349,60 +422,12 @@ export function hrefFor(link: string | null): Href | null {
     const one = q("ticket", "open");
     return one ? { pathname: "/ticket/[id]", params: { id: one } } : "/tickets";
   }
-  /* The org tree, which is the one page whose whole position lives in the
-     query rather than the path.
-
-     The website draws industry, minister, company, department and seat as
-     one screen and records where you are in the URL:
-       /industries?industry=&minister=&company=&department=&seat=
-     This app draws the same tree as four screens, so the query is not
-     decoration here — it is the whole of the destination. Dropping it (which
-     is what this did) landed every hiring notification on the list of
-     industries, however deep the thing it was about actually sat.
-
-     Read deepest-first, because the deepest screen the link names is the one
-     the notification is about. `minister` is deliberately ignored: on the
-     website it only picks out a name already on screen, and this app has no
-     screen it would change. */
-  if (path === "/industries") {
-    const industry = q("industry");
-    const company = q("company");
-    const seat = q("seat");
-    const department = q("department");
-
-    /* A seat or a department is a row of the org sheet, and the sheet is the
-       members screen. Both are carried through so it opens where the website
-       would: the record open, or the department already picked. */
-    if (company && (seat || department)) {
-      return {
-        pathname: "/org/members/[company]",
-        params: { company, ...(seat ? { seat } : {}), ...(department ? { department } : {}) },
-      };
-    }
-    /* The company itself. `industry` rides along when the link has it: the
-       company screen can find its own industry without it, but that costs an
-       extra round trip it does not need to make. */
-    if (company) {
-      return { pathname: "/org/company/[id]", params: { id: company, ...(industry ? { industry } : {}) } };
-    }
-    if (industry) return { pathname: "/org/[industry]", params: { industry } };
-    return "/org";
-  }
-
   // ── A page, under another name on one of the two clients ──────────
   /* The conversation list. Every /chat/:id above is one conversation; this
      is the tab they all live on, and it fell through to "Web only". */
   if (path === "/chat") return "/(tabs)/chat";
   if (path === "/assignments") return "/questions";
   if (path === "/vega-control") return "/vega";
-  /* Every company at once, narrowed to one industry — the website links
-     here from an industry ("Company details"). This app has the same screen
-     with the same industry chip, so the filter carries over. */
-  if (path === "/companies") {
-    const industry = q("industry");
-    return industry ? { pathname: "/companies", params: { industry } } : "/companies";
-  }
-
   /* A named company's people or departments.
 
      /people and /org/departments both read me.company.id and take no
