@@ -14,7 +14,7 @@ import {
   Skeleton,
 } from "../../../src/components/ui";
 import { Chip, chipRow } from "../../../src/components/Sheet";
-import { MemberSheet, hireStage } from "../../../src/components/Hiring";
+import { OrgMemberSheet, hireStage } from "../../../src/components/Hiring";
 import { CompanySheet } from "../../../src/components/CompanySheet";
 import { api, errorText, type OrgMember } from "../../../src/lib/api";
 import { keys } from "../../../src/lib/query";
@@ -146,7 +146,7 @@ export default function Members() {
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
-              contentContainerStyle={[chipRow, { flexWrap: "nowrap", paddingHorizontal: space.lg }]}
+              contentContainerStyle={[chipRow, { flexWrap: "nowrap", paddingHorizontal: space.lg, paddingTop: space.sm }]}
             >
               <Chip label={`Everyone ${d.members.length}`} small on={status === null} onPress={() => setStatus(null)} />
               {statuses.map(([name, count]) => (
@@ -196,7 +196,7 @@ export default function Members() {
         </ScrollView>
       )}
 
-      {d && member ? <MemberSheet view={d} member={member} onClose={() => setOpen(null)} /> : null}
+      {d && member ? <OrgMemberSheet view={d} member={member} onClose={() => setOpen(null)} /> : null}
     </Screen>
   );
 }

@@ -156,6 +156,7 @@ export default function ChatProjectScreen() {
           />
         </KeyboardAwareScrollView>
         <Button label="Save" loading={save.isPending} disabled={name.trim().length < 2} onPress={() => save.mutate()} />
+        <View style={{ height: space.sm }} />
         <Button variant="secondary" label="Cancel" onPress={() => setEditing(false)} />
       </Sheet>
 
@@ -169,6 +170,7 @@ export default function ChatProjectScreen() {
         subtitle="The chats in it stay. They just stop following its instructions."
       >
         <Button label="Delete it" loading={remove.isPending} onPress={() => remove.mutate()} />
+        <View style={{ height: space.sm }} />
         <Button variant="secondary" label="Keep it" onPress={() => setRemoving(false)} />
       </Sheet>
     </Screen>

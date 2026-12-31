@@ -288,6 +288,7 @@ export function WorkPanel({
           disabled={why.trim().length < 3}
           onPress={() => drop.mutate()}
         />
+        <View style={{ height: space.sm }} />
         <Button variant="quiet" label="Keep working" onPress={() => setDropping(false)} />
       </Sheet>
     </>

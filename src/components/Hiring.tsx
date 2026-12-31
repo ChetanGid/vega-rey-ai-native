@@ -4,7 +4,7 @@ import { router } from "expo-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button, Field, Row } from "./ui";
 import { Chip, Sheet, chipRow } from "./Sheet";
-import { MemberRecord } from "./MemberRecord";
+import { OrgMemberRecord } from "./OrgMemberRecord";
 import { api, errorText, fmtDay, type CompanyMembers, type OrgMember } from "../lib/api";
 import { keys } from "../lib/query";
 import { colors, fonts, hairline, radius, space, type as t } from "../theme";
@@ -45,7 +45,7 @@ export function hireStage(m: OrgMember): string | null {
   return h.publishedAt ? null : "Budget approved";
 }
 
-export function MemberSheet({
+export function OrgMemberSheet({
   view,
   member,
   onClose,
@@ -134,7 +134,7 @@ export function MemberSheet({
       title={member.isAssigned && member.name ? member.name : member.title}
       subtitle={h ? `${view.company.name} · ${h.ref}` : view.company.name}
     >
-      <MemberRecord view={view} member={member} />
+      <OrgMemberRecord view={view} member={member} />
 
       {isSeat ? <Text style={[t.body, { marginTop: space.md }]}>{standing}</Text> : null}
 
@@ -183,7 +183,7 @@ export function MemberSheet({
       {/* ── The one action this seat is waiting on ───────────────────── */}
 
       {doing === "approve" ? (
-        <View style={{ marginTop: space.md }}>
+        <View style={{ marginTop: space.md, gap: space.sm }}>
           <Field
             label="APPROVED BUDGET (₹)"
             value={budget}
@@ -234,7 +234,7 @@ export function MemberSheet({
           <Button variant="quiet" label="Cancel" disabled={busy} onPress={() => setDoing("none")} />
         </View>
       ) : doing === "reject" ? (
-        <View style={{ marginTop: space.md }}>
+        <View style={{ marginTop: space.md, gap: space.sm }}>
           <Field
             label="REASON"
             value={why}
@@ -254,7 +254,7 @@ export function MemberSheet({
           <Button variant="quiet" label="Cancel" disabled={busy} onPress={() => setDoing("none")} />
         </View>
       ) : doing === "publish" ? (
-        <View style={{ marginTop: space.md }}>
+        <View style={{ marginTop: space.md, gap: space.sm }}>
           <Text style={t.body}>
             Open {h?.jobTitle} for recruitment? Check the approved details first. The status changes to Open for
             everyone.
@@ -269,7 +269,7 @@ export function MemberSheet({
           <Button variant="quiet" label="Not yet" disabled={busy} onPress={() => setDoing("none")} />
         </View>
       ) : (
-        <View style={{ marginTop: space.md }}>
+        <View style={{ marginTop: space.md, gap: space.sm }}>
           {pending && view.canDecideHire ? (
             asked === null ? (
               <Text style={[t.small, { marginBottom: space.md }]}>
@@ -320,7 +320,7 @@ export function MemberSheet({
           {canAsk ? (
             <Button
               variant={pending || approved ? "secondary" : "primary"}
-              label={refused ? "Change and ask again" : "Start a hiring request"}
+              label={refused ? "Change and ask again" : "Start hiring request"}
               icon="addPerson"
               onPress={() => {
                 onClose();

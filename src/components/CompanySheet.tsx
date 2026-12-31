@@ -11,10 +11,16 @@ import { colors, fonts, hairline, radius, space, type as t } from "../theme";
  * work out: a seat count this screen calculated could disagree with the sheet
  * directly below it, and then neither number would be worth reading.
  *
- * Three blocks become three groups, in order. Block 1 is description — a
- * sentence against a word — and is laid out as stacked pairs; blocks 2 and 3
- * are figures, so they sit label-left value-right where the eye can run down
- * the column of numbers.
+ * Every row is one line: the label on the left, the value against it on the
+ * right, all three blocks alike. Block 1 used to stack its value under its
+ * label, which made the first five rows twice the height of the twelve below
+ * them and broke the column the eye runs down.
+ *
+ * The two kinds of row differ only in how they settle. Block 1 is
+ * description, and a sentence long enough to wrap should start level with
+ * its label, so it hangs from the top. Blocks 2 and 3 are single figures
+ * against labels that sometimes wrap, and a number reads best centred on the
+ * words it answers.
  *
  * The notes are folded away. They explain how to read the sheet, which is
  * worth having and is not worth a screenful before the sheet itself.
@@ -33,16 +39,9 @@ export function CompanySheet({ about }: { about: CompanyAbout | null | undefined
         return (
           <View key={b} style={i === 0 ? null : s.next}>
             {rows.map((f) => (
-              <View key={`${f.block}-${f.label}`} style={figures ? s.figure : s.pair}>
-                <Text style={[t.label, figures ? { flex: 1 } : null]}>{f.label}</Text>
-                <Text
-                  style={[
-                    figures ? s.number : [t.body, { marginTop: 2 }],
-                    figures ? null : { color: colors.ink },
-                  ]}
-                >
-                  {pretty(f.value)}
-                </Text>
+              <View key={`${f.block}-${f.label}`} style={[s.line, figures ? s.mid : s.top]}>
+                <Text style={[t.label, figures ? { flex: 1 } : s.key]}>{f.label}</Text>
+                <Text style={figures ? s.number : [t.body, s.value]}>{pretty(f.value)}</Text>
               </View>
             ))}
           </View>
@@ -88,21 +87,22 @@ const s = StyleSheet.create({
     overflow: "hidden",
   },
   next: { borderTopWidth: hairline, borderTopColor: colors.line },
-  pair: {
-    paddingHorizontal: space.md,
-    paddingVertical: space.sm,
-    borderBottomWidth: hairline,
-    borderBottomColor: colors.line,
-  },
-  figure: {
+  line: {
     flexDirection: "row",
-    alignItems: "center",
     gap: space.sm,
     paddingHorizontal: space.md,
     paddingVertical: space.sm,
     borderBottomWidth: hairline,
     borderBottomColor: colors.line,
   },
+  mid: { alignItems: "center" },
+  top: { alignItems: "flex-start" },
+  /* Wide enough for the words a sheet's first block uses — INDUSTRY, COMPANY,
+     MINISTER, DEPARTMENTS — at 11px with the label's letter-spacing. A longer
+     one wraps, which is why this row hangs from the top. The 3 drops the
+     label's 14px line onto the value's 22px one. */
+  key: { width: 104, paddingTop: 3 },
+  value: { flex: 1, color: colors.ink },
   number: { fontFamily: fonts.mono, fontSize: 15, color: colors.ink },
   notesBar: {
     flexDirection: "row",

@@ -226,6 +226,7 @@ export default function WalletScreen() {
             disabled={!(Number(amount) >= w.minWithdrawal && Number(amount) <= w.balance)}
             onPress={() => withdraw.mutate()}
           />
+          <View style={{ height: space.sm }} />
           <Button
             variant="quiet"
             label="All of it"

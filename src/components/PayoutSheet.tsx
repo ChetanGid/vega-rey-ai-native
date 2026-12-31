@@ -172,6 +172,7 @@ export function PayoutSheet({
               setStep("verify");
             }}
           />
+          <View style={{ height: space.sm }} />
           <Button variant="quiet" label="Cancel" onPress={() => (onClose(), reset())} />
         </>
       ) : (
@@ -230,12 +231,14 @@ export function PayoutSheet({
                 disabled={code.length !== 6 || busy}
                 onPress={() => save.mutate()}
               />
+              <View style={{ height: space.sm }} />
               <Button
                 variant="quiet"
                 label="Send a new code"
                 disabled={busy}
                 onPress={() => ask.mutate()}
               />
+              <View style={{ height: space.sm }} />
               <Button
                 variant="quiet"
                 label={`Send it to my ${channel === "EMAIL" ? "mobile" : "email"} instead`}
@@ -271,7 +274,7 @@ export function PayoutSheet({
 
               {trouble ? <Trouble say={trouble} /> : null}
 
-              <View style={{ marginTop: space.lg }}>
+              <View style={{ marginTop: space.lg, gap: space.sm }}>
                 <Button label="Send code" loading={ask.isPending} disabled={busy} onPress={() => ask.mutate()} />
                 <Button variant="quiet" label="Back" disabled={busy} onPress={() => setStep("details")} />
               </View>

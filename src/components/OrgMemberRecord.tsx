@@ -17,7 +17,7 @@ import { colors, hairline, radius, space, type as t } from "../theme";
  * field that disappears when it is empty makes two different seats look like
  * the same seat.
  */
-export function MemberRecord({ view, member }: { view: CompanyMembers; member: OrgMember }) {
+export function OrgMemberRecord({ view, member }: { view: CompanyMembers; member: OrgMember }) {
   const by = new Map(view.departments.map((x) => [x.id, x.name]));
   const dept = (id: string | null) => (id ? (by.get(id) ?? "—") : "—");
 

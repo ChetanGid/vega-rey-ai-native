@@ -387,6 +387,7 @@ export default function TicketScreen() {
           disabled={reason.trim().length < 3}
           onPress={() => cancel.mutate()}
         />
+        <View style={{ height: space.sm }} />
         <Button variant="secondary" label="Keep it" onPress={() => setDoing("none")} />
       </Sheet>
 
@@ -434,12 +435,14 @@ export default function TicketScreen() {
           style={{ minHeight: 90, textAlignVertical: "top" }}
         />
         <Button label="Accept it and pay" loading={review.isPending} onPress={() => review.mutate(true)} />
+        <View style={{ height: space.sm }} />
         <Button
           variant="secondary"
           label="Send it back for changes"
           disabled={!d || d.revisionsLeft <= 0 || note.trim().length < 3}
           onPress={() => review.mutate(false)}
         />
+        <View style={{ height: space.sm }} />
         <Button variant="quiet" label="Not now" onPress={() => setDoing("none")} />
       </Sheet>
     </Screen>

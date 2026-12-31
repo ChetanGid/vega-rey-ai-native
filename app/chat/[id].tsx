@@ -456,6 +456,7 @@ export default function ChatThread() {
           disabled={prompt.trim().length < 3}
           onPress={() => draw.mutate()}
         />
+        <View style={{ height: space.sm }} />
         <Button variant="quiet" label="Not now" disabled={draw.isPending} onPress={() => setDrawing(false)} />
       </Sheet>
 

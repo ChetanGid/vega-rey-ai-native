@@ -146,6 +146,7 @@ export default function ChatProjects() {
           style={{ minHeight: 110, textAlignVertical: "top" }}
         />
         <Button label="Make it" loading={make.isPending} disabled={name.trim().length < 2} onPress={() => make.mutate()} />
+        <View style={{ height: space.sm }} />
         <Button variant="secondary" label="Cancel" onPress={() => setAdding(false)} />
       </Sheet>
     </Screen>
