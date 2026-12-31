@@ -68,6 +68,12 @@
       "expo-asset",
       "expo-sqlite"
     ],
+    "updates": {
+      "url": "https://u.expo.dev/ee721a25-409f-4618-b740-69cb65569ec4"
+    },
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
     "experiments": {
       "typedRoutes": true
     },

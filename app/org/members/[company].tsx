@@ -14,6 +14,7 @@ import {
   Skeleton,
 } from "../../../src/components/ui";
 import { Chip, chipRow } from "../../../src/components/Sheet";
+import { HiringSheet, hireStage } from "../../../src/components/Hiring";
 import { api, errorText, type OrgMember } from "../../../src/lib/api";
 import { keys } from "../../../src/lib/query";
 import { colors, space, type as t } from "../../../src/theme";
@@ -43,6 +44,9 @@ export default function Members() {
   const { company } = useLocalSearchParams<{ company: string }>();
   const [q, setQ] = useState("");
   const [status, setStatus] = useState<string | null>(null);
+  /* Which seat's hiring is open. A seat only: an account has nothing to hire
+     for, so tapping one does nothing rather than opening an empty sheet. */
+  const [openSeat, setOpenSeat] = useState<string | null>(null);
 
   const view = useQuery({
     queryKey: keys.companyMembers(company),
@@ -51,6 +55,7 @@ export default function Members() {
   });
 
   const d = view.data;
+  const seat = d?.members.find((m) => m.id === openSeat) ?? null;
 
   /* The statuses this company actually uses, with their counts. Built from
      the data rather than from a fixed list: org sheets differ, and a chip
@@ -134,10 +139,11 @@ export default function Members() {
                 title={m.isAssigned && m.name ? m.name : m.title}
                 meta={m.isAssigned && m.name ? m.title : "Nobody in this seat yet"}
                 meta2={
-                  [deptName(m), m.reportsTo ? `reports to ${m.reportsTo}` : null, m.engagement]
+                  [deptName(m), m.reportsTo ? `reports to ${m.reportsTo}` : null, m.engagement, hireStage(m)]
                     .filter(Boolean)
                     .join(" · ") || undefined
                 }
+                onPress={m.kind === "SEAT" ? () => setOpenSeat(m.id) : undefined}
                 right={
                   m.status ? (
                     <Pill label={m.isAi ? "AGENT" : m.status.toUpperCase()} tone={TONE[m.status] ?? "default"} />
@@ -153,6 +159,8 @@ export default function Members() {
           )}
         </ScrollView>
       )}
+
+      {d && seat ? <HiringSheet view={d} member={seat} onClose={() => setOpenSeat(null)} /> : null}
     </Screen>
   );
 }

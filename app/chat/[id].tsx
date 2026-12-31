@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ComponentRef } from "react";
+import { useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
 import {
   ActivityIndicator,
   Image,
@@ -11,20 +11,21 @@ import {
 } from "react-native";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { Stack, router, useLocalSearchParams } from "expo-router";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import * as Haptics from "expo-haptics";
 import { Icon } from "../../src/components/Icon";
 import { CardList } from "../../src/components/Cards";
 import { Markdown } from "../../src/components/Markdown";
 import { AnswerActions } from "../../src/components/AnswerActions";
-import { Chip, Sheet } from "../../src/components/Sheet";
+import { Chip, Sheet, chipRow } from "../../src/components/Sheet";
 import { MentionStrip, useMentions, withMention } from "../../src/components/Mentions";
-import { Button, ErrorState, errorParts, Loading, OfflineBar, QueuedBar, Screen, UndoBar } from "../../src/components/ui";
+import { Button, ErrorState, errorParts, Field, Loading, OfflineBar, QueuedBar, Screen, UndoBar } from "../../src/components/ui";
 import { api, errorText, fmtTime, modelName, type Attachment, type Candidate, type Message } from "../../src/lib/api";
 import { fileSize, MAX_FILES, pickDocument, pickPhoto, type Picked } from "../../src/lib/attach";
 import { useChat, type Pending } from "../../src/lib/useChat";
 import { useDictation } from "../../src/lib/dictate";
 import { useOnline } from "../../src/lib/useOnline";
+import { keys } from "../../src/lib/query";
 import { colors, hairline, radius, space, type as t } from "../../src/theme";
 
 /* Screen 4 — the chat thread.
@@ -47,6 +48,7 @@ export default function ChatThread() {
     if (isNew && create.isIdle) create.mutate();
   }, [isNew, create]);
 
+  const qc = useQueryClient();
   const chat = useChat(isNew ? null : id);
   const [text, setText] = useState("");
   /* Who the @ picked, kept beside the words rather than parsed back out of
@@ -68,6 +70,40 @@ export default function ChatThread() {
   /** Files going out with the next message. Cleared when it is sent. */
   const [files, setFiles] = useState<Picked[]>([]);
   const [picking, setPicking] = useState(false);
+
+  /* Making a picture, which is its own endpoint rather than a message: the
+     model that draws is not always the model this thread is talking to, and
+     the server wants to be told which. Only the ones the server says are
+     connected are offered. */
+  const drawers = useMemo(
+    () =>
+      (["OPENAI", "CLAUDE"] as const).filter((p) =>
+        chat.choices.some((c) => c.available && c.choice === p),
+      ),
+    [chat.choices],
+  );
+  const [drawing, setDrawing] = useState(false);
+  const [prompt, setPrompt] = useState("");
+  const [drawer, setDrawer] = useState<"OPENAI" | "CLAUDE">("OPENAI");
+  const [drawTrouble, setDrawTrouble] = useState<string | null>(null);
+  const draw = useMutation({
+    mutationFn: () => {
+      // The chosen one if it is still connected, else the first that is. The
+      // sheet cannot open with none, so there is always one to fall back to.
+      const who = drawers.includes(drawer) ? drawer : drawers[0];
+      if (!who) throw new Error("No model here draws pictures.");
+      return api.makeImage(id, prompt.trim(), who);
+    },
+    onSuccess: () => {
+      setDrawing(false);
+      setPrompt("");
+      setDrawTrouble(null);
+      // The picture comes back as messages on the thread, so the thread is
+      // what is re-read: no second place keeps a copy of it.
+      void qc.invalidateQueries({ queryKey: keys.messages(id) });
+    },
+    onError: (e) => setDrawTrouble(errorText(e, "That picture could not be made.")),
+  });
   const [attachError, setAttachError] = useState<string | null>(null);
   /* Dictation puts its result in the box rather than sending it: the board's
      rule is that you read what was heard before anyone else does. */
@@ -366,7 +402,61 @@ export default function ChatThread() {
           <Text style={[t.small, { textAlign: "center" }]}>
             Five at most, 25 MB each. A picture is kept whole; from anything else only the text is read.
           </Text>
+          {/* Making one, rather than sending one. Offered here because this is
+              where somebody already is when they are thinking about pictures,
+              and only when a model that draws is connected. */}
+          {drawers.length ? (
+            <>
+              <View style={{ height: space.sm }} />
+              <Button
+                label="Make a picture"
+                icon="spark"
+                variant="secondary"
+                onPress={() => {
+                  setPicking(false);
+                  setDrawing(true);
+                }}
+              />
+            </>
+          ) : null}
         </View>
+      </Sheet>
+
+      <Sheet
+        visible={drawing}
+        onClose={draw.isPending ? () => undefined : () => setDrawing(false)}
+        locked={draw.isPending}
+        title="Make a picture"
+        subtitle="Describe it. The picture comes back into this chat."
+      >
+        <Field
+          label="WHAT TO DRAW"
+          value={prompt}
+          onChangeText={setPrompt}
+          multiline
+          maxLength={1000}
+          autoFocus
+          placeholder="A paper boat on a dark river, ink drawing"
+          style={{ minHeight: 80 }}
+        />
+        {drawers.length > 1 ? (
+          <>
+            <Text style={t.label}>WHO DRAWS IT</Text>
+            <View style={[chipRow, { marginTop: space.sm, marginBottom: space.md }]}>
+              {drawers.map((d) => (
+                <Chip key={d} small label={d === "OPENAI" ? "ChatGPT" : "Claude"} on={drawer === d} onPress={() => setDrawer(d)} />
+              ))}
+            </View>
+          </>
+        ) : null}
+        {drawTrouble ? <Text style={[t.small, { color: colors.warn, marginBottom: space.md }]}>{drawTrouble}</Text> : null}
+        <Button
+          label="Make it"
+          loading={draw.isPending}
+          disabled={prompt.trim().length < 3}
+          onPress={() => draw.mutate()}
+        />
+        <Button variant="quiet" label="Not now" disabled={draw.isPending} onPress={() => setDrawing(false)} />
       </Sheet>
 
       {chat.lastSent ? (

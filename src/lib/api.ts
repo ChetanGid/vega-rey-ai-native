@@ -306,6 +306,51 @@ export interface EmployeeFullDetails {
   } | null;
   canSeePrivate: boolean;
   canEdit: boolean;
+  /** How this person was hired, when they came in through a hiring request.
+   *  Absent for anybody added by hand, and for every account that predates
+   *  hiring requests — so it is read, never assumed. */
+  hire?: HiringRecord | null;
+}
+
+/** The hire as it is kept afterwards: the terms agreed, the papers filed, and
+ *  what it cost. Read-only — changing any of it means hiring again. */
+export interface HiringRecord {
+  id: string;
+  ref: string;
+  position: string;
+  reportingManager: string | null;
+  employmentType: EmploymentType;
+  employmentStatus: EmploymentStatus;
+  agreedSalary: number;
+  salaryFrequency: SalaryFrequency;
+  joiningBonus: number | null;
+  otherCompensation: number | null;
+  offerDate: string;
+  joiningDate: string;
+  probationMonths: number | null;
+  noticeDays: number | null;
+  dateOfBirth: string | null;
+  gender: Gender | null;
+  permanentAddress: string | null;
+  currentAddress: string | null;
+  city: string | null;
+  state: string | null;
+  country: string | null;
+  hometown: string | null;
+  highestQualification: string | null;
+  previousCompany: string | null;
+  previousExperience: string | null;
+  hiredBy: string | null;
+  hiredAt: string;
+  money: {
+    approvedBudget: number;
+    totalCost: number;
+    walletUsed: number | null;
+    unused: number | null;
+    notes: string | null;
+  } | null;
+  /** PHOTO is the profile picture; the rest are the papers. */
+  documents: { id: string; kind: "PHOTO" | "RESUME" | "DOCUMENT"; name: string; mime?: string | null }[];
 }
 export interface IndustryBreakdown {
   industry: { id: string; name: string; isActive: boolean };
@@ -664,6 +709,184 @@ export interface OrgMember {
   isAi: boolean | null;
   note: string | null;
   account: { id: string; loginId: string; fullName: string; designationName: string; canOpen: boolean } | null;
+  /** The hiring request against this seat, if one was ever raised. Only a
+   *  SEAT has one; an ACCOUNT never does. */
+  hire?: HireRequest | null;
+}
+
+/* ── Hiring ─────────────────────────────────────────────────────────── *
+ *
+ * A seat nobody fills goes through four hands, and the money is why:
+ *
+ *   1. a manager raises a request, with what the job is and what it costs
+ *   2. the Founder approves it — possibly for less — and the approved budget
+ *      is credited to a Minister's wallet there and then
+ *   3. a Minister opens the position, which is when it becomes recruitment
+ *   4. whoever fills it registers the person, and the real cost comes out of
+ *      that same wallet
+ *
+ * So no step is a formality: each one moves money or makes it spendable. The
+ * screens say which hand it is waiting on rather than showing four buttons
+ * and letting the server refuse three of them.
+ * -------------------------------------------------------------------- */
+
+export type HireStatus = "PENDING" | "REJECTED" | "APPROVED";
+export type EmploymentType = "PERMANENT" | "CONTRACT" | "PART_TIME";
+export type WorkMode = "OFFICE" | "HYBRID" | "REMOTE";
+export type SalaryFrequency = "MONTHLY" | "ANNUALLY";
+export type EmploymentStatus = "OFFER_ACCEPTED" | "JOINED" | "ON_PROBATION" | "CONFIRMED";
+export type Gender = "FEMALE" | "MALE" | "OTHER" | "NOT_STATED";
+
+/** The request as asked, plus what has happened to it since. Every money
+ *  field is null until the step that sets it. */
+export interface HireDetails {
+  reportingManager: string | null;
+  headcount: number | null;
+  employmentType: EmploymentType | null;
+  workMode: WorkMode | null;
+  summary: string | null;
+  responsibilities: string | null;
+  qualifications: string | null;
+  experience: string | null;
+  skills: string[];
+  expertise: string | null;
+  industryExperience: string | null;
+  otherCriteria: string | null;
+  salaryFrequency: SalaryFrequency | null;
+  salaryMin: number | null;
+  salaryMax: number | null;
+  proposedSalary: number | null;
+  benefits: string | null;
+  budgetMonths: number | null;
+  recruitmentExpenses: number | null;
+  otherExpenses: number | null;
+  monthlySalaryBudget: number | null;
+  salaryBudget: number | null;
+  requestedBudget: number | null;
+  approvedBudget: number | null;
+  creditedTo: string | null;
+  rejectionReason: string | null;
+  /** Set once somebody has been hired against it. */
+  spent: number | null;
+  spentFromBalance: number;
+  unused: number | null;
+}
+
+export interface HireRequest {
+  id: string;
+  ref: string;
+  status: HireStatus;
+  jobTitle: string;
+  headcount: number;
+  requestedBy: string | null;
+  requestedAt: string;
+  decidedBy: string | null;
+  decidedAt: string | null;
+  publishedAt: string | null;
+  publishedBy: string | null;
+  /** Whether this session may register somebody against it. */
+  canHire: boolean;
+  hired: { employeId: string; fullName: string; joiningDate: string }[];
+  details: HireDetails | null;
+}
+
+/** What the request form sends. Numbers as numbers: the server's schema
+ *  refuses the strings a text field would hand it. */
+export interface HireRequestBody {
+  jobTitle: string;
+  reportingManager: string;
+  headcount: number;
+  employmentType: EmploymentType;
+  workMode: WorkMode;
+  summary: string;
+  responsibilities: string;
+  qualifications: string;
+  experience: string;
+  skills: string[];
+  expertise: string;
+  industryExperience: string;
+  otherCriteria: string;
+  salaryFrequency: SalaryFrequency;
+  salaryMin: number;
+  salaryMax: number;
+  proposedSalary: number;
+  benefits: string;
+  budgetMonths: number;
+  recruitmentExpenses: number;
+  otherExpenses: number;
+}
+
+/** Read before registering somebody: what the budget has left, what the
+ *  wallet holds, and whether a department still has to be picked. */
+export interface HireFormInfo {
+  department: string | null;
+  needsDepartment: boolean;
+  /** How many months of salary the approved budget covers. */
+  salaryMonths: number;
+  headcount: number;
+  hired: number;
+  approvedBudget: number;
+  budgetLeft: number;
+  recruitmentBudget: number;
+  walletBalance: number;
+  /** Wallet money not tied to any approved budget. */
+  freeBalance: number;
+  reportingManager: string | null;
+  employmentType: EmploymentType | null;
+  salaryFrequency: SalaryFrequency | null;
+}
+
+/** A file on the way up: base64, as every other upload in this API. */
+export interface HireFile {
+  name: string;
+  data: string;
+}
+
+export interface HireEmployeeBody {
+  /** Made once per attempt and sent with it, so a retry after a timeout
+   *  cannot hire the same person twice. */
+  submissionId: string;
+  fullName: string;
+  email: string;
+  phone: string;
+  dateOfBirth: string;
+  gender: Gender;
+  permanentAddress: string;
+  currentAddress: string;
+  city: string;
+  state: string;
+  country: string;
+  hometown: string;
+  departmentId?: string;
+  reportingManager: string;
+  employmentType: EmploymentType;
+  highestQualification: string;
+  previousCompany: string;
+  previousExperience: string;
+  skills: string[];
+  agreedSalary: number;
+  salaryFrequency: SalaryFrequency;
+  joiningBonus: number;
+  otherCompensation: number;
+  hiringExpenses: number;
+  offerDate: string;
+  joiningDate: string;
+  employmentStatus: EmploymentStatus;
+  probationMonths?: number;
+  noticeDays?: number;
+  notes: string;
+  photo?: HireFile;
+  resume: HireFile;
+  documents: HireFile[];
+}
+
+/** What the money did, once it is done. */
+export interface HireResult {
+  seatStatus: string;
+  totalCost: number;
+  walletUsed: number;
+  unused: number;
+  balanceAfter: number;
 }
 
 export interface CompanyMembers {
@@ -671,6 +894,15 @@ export interface CompanyMembers {
   canManage: boolean;
   departments: { id: string; name: string; parentId: string | null }[];
   members: OrgMember[];
+  /* Who this session is, in hiring terms. Three different hands, and the
+     server decides each: asking, deciding and opening are rarely the same
+     person. Optional because an older server sends none of them, and a
+     missing permission must read as "no", never as "yes". */
+  canRequestHire?: boolean;
+  canDecideHire?: boolean;
+  canPublishHire?: boolean;
+  /** Whose wallet an approved budget may be credited to. */
+  hireMinisters?: { id: string; fullName: string }[];
 }
 
 /** The fixed vocabulary a ticket and a freelancer are matched on. */
@@ -1141,6 +1373,30 @@ export const api = {
   deleteChatProject: (id: string) => call<{ deleted: boolean }>(`/chat-projects/${id}`, send("DELETE")),
 
   companyMembers: (companyId: string) => call<CompanyMembers>(`/org/companies/${companyId}/members`),
+
+  /* Hiring, in the order it happens. Each one answers with nothing useful of
+     its own — the members list is re-read after, which is also what tells the
+     screen which hand it is waiting on now. */
+
+  /** Raise one against an empty seat. The Founder sees it next. */
+  requestHire: (companyId: string, seatId: string, body: HireRequestBody) =>
+    call(`/org/companies/${companyId}/seats/${seatId}/hire-requests`, post(body)),
+  /** The Founder's yes. `approvedBudget` may be less than was asked for but
+   *  never more, and the money lands in that Minister's wallet at once. */
+  approveHire: (companyId: string, hireId: string, body: { approvedBudget: number; ministerId: string }) =>
+    call(`/org/companies/${companyId}/hire-requests/${hireId}/approve`, post(body)),
+  /** The Founder's no, with a reason the asker reads. */
+  rejectHire: (companyId: string, hireId: string, reason: string) =>
+    call(`/org/companies/${companyId}/hire-requests/${hireId}/reject`, post({ reason })),
+  /** A Minister opening the position: approved becomes recruiting. */
+  publishHire: (companyId: string, hireId: string) =>
+    call(`/org/companies/${companyId}/hire-requests/${hireId}/publish`, post({})),
+  /** What is left of the budget, before registering anybody against it. */
+  hireForm: (companyId: string, hireId: string) =>
+    call<HireFormInfo>(`/org/companies/${companyId}/hire-requests/${hireId}/hire`),
+  /** The person, their papers, and the cost coming out of the wallet. */
+  hireEmployee: (companyId: string, hireId: string, body: HireEmployeeBody) =>
+    call<HireResult>(`/org/companies/${companyId}/hire-requests/${hireId}/hire`, post(body)),
   structure: (companyId: string) => call<Structure>(`/org/companies/${companyId}/structure`),
   /** All 47 at once, flat, each carrying parentId, level and its wallet. */
   allDepartments: () => call<{ departments: Dept[] }>("/org/departments"),
@@ -1307,7 +1563,12 @@ export const api = {
 
   /** The freelancer's own account, by the session the enrolment started. */
   /** Their sign-in, step one. Answers with the code to ask for — or, for an
-   *  account that never finished setting up, the authenticator to enrol. */
+   *  account that never finished setting up, the authenticator to enrol.
+   *
+   *  Not called: /auth/login recognises a freelancer by their login and hands
+   *  back the same next step, so sign-in is one door for both kinds and this
+   *  is the door nobody walks through. Left here because it is the route the
+   *  web still uses, and a divergence is worth being able to see. */
   freelancerLogin: (login: string, password: string) =>
     call<SignInStep>("/freelancer/auth/login", post({ login, password })),
 
@@ -1408,6 +1669,9 @@ export const api = {
   freelancerWithdraw: (amount: number) => call(`/freelancer/wallet/withdrawals`, post({ amount })),
   freelancerCancelWithdrawal: (id: string) => call(`/freelancer/wallet/withdrawals/${id}/cancel`, post()),
   freelancers: (status?: FreelancerStatus) => call<{ freelancers: Freelancer[] }>(`/freelancers${qs({ status })}`),
+  /** Kept for the shape, not called: /freelancers already answers with the
+   *  whole Freelancer, so the sheet that shows one has it in hand and a
+   *  second request would fetch what it is already displaying. */
   freelancerDetail: (id: string) => call<{ freelancer: Freelancer }>(`/freelancers/${id}`),
   /** At least one category, or the server refuses: an approval with nothing to bid on is not one. */
   approveFreelancer: (id: string, categories: string[]) =>
@@ -1584,6 +1848,39 @@ export async function fetchPayoutCsv(which: "export.csv" | "ledger.csv", query: 
   const res = await fetch(`${API_ROOT}/payouts/${which}${qs(query)}`, { headers: authHeaders() });
   if (!res.ok) throw new ApiError(res.status, "ERROR", "That export could not be made.");
   return res.text();
+}
+
+/**
+ * A file on a ticket, for the freelancer working on it: one the team shared,
+ * or one that went in with a delivery. Both live behind the same route.
+ *
+ * Rides on the freelancer cookie, hence `credentials: "include"`.
+ */
+export async function fetchTicketFile(ticketId: string, fileId: string): Promise<Blob> {
+  const res = await fetch(`${API_ROOT}/freelancer/tickets/${ticketId}/files/${fileId}`, {
+    credentials: "include",
+    headers: authHeaders(),
+  });
+  if (!res.ok) throw new ApiError(res.status, "ERROR", "That file could not be opened.");
+  return res.blob();
+}
+
+/** The transfer receipt for money already sent: the freelancer's own proof it
+ *  left, the same image Accounts uploaded when they marked it paid. */
+export async function fetchMyPayoutReceipt(withdrawalId: string): Promise<Blob> {
+  const res = await fetch(`${API_ROOT}/freelancer/wallet/withdrawals/${withdrawalId}/receipt`, {
+    credentials: "include",
+    headers: authHeaders(),
+  });
+  if (!res.ok) throw new ApiError(res.status, "ERROR", "That receipt could not be opened.");
+  return res.blob();
+}
+
+/** A document filed against a hire — the papers, and the profile photo. */
+export async function fetchHireDocument(hireId: string, documentId: string): Promise<Blob> {
+  const res = await fetch(`${API_ROOT}/org/hires/${hireId}/documents/${documentId}`, { headers: authHeaders() });
+  if (!res.ok) throw new ApiError(res.status, "ERROR", "That document could not be opened.");
+  return res.blob();
 }
 
 /** A freelancer's resume, as the staff side serves it: the bytes, not JSON. */

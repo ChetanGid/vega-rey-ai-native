@@ -159,6 +159,7 @@ export const keys = {
   projects: ["projects"] as const,
   chatProjects: ["chat-projects"] as const,
   chatProject: (id: string) => ["chat-projects", id] as const,
+  hireForm: (companyId: string, hireId: string) => ["hire-form", companyId, hireId] as const,
   companyMembers: (id: string) => ["org", "company", id, "members"] as const,
   project: (id: string) => ["projects", "detail", id] as const,
   projectTasks: (id: string) => ["projects", id, "tasks"] as const,

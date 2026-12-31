@@ -16,7 +16,8 @@ import {
 } from "../../../src/components/ui";
 import { Sheet } from "../../../src/components/Sheet";
 import { PayoutSheet } from "../../../src/components/PayoutSheet";
-import { api, errorText, fmtDay, fmtMoney, type MyWithdrawal } from "../../../src/lib/api";
+import { api, errorText, fetchMyPayoutReceipt, fmtDay, fmtMoney, type MyWithdrawal } from "../../../src/lib/api";
+import { openBlob } from "../../../src/lib/attach";
 import { useFlash } from "../../../src/lib/flash";
 import { keys } from "../../../src/lib/query";
 import { useOnline } from "../../../src/lib/useOnline";
@@ -54,6 +55,22 @@ export default function WalletScreen() {
   const w = q.data;
 
   const refresh = () => void qc.invalidateQueries({ queryKey: keys.myWallet });
+
+  /* The proof the money left: the same image Accounts uploaded when they
+     marked it paid. Worth its own tap — a reference number is a claim, a
+     receipt is the thing itself. */
+  const receipt = async (x: MyWithdrawal) => {
+    try {
+      const said = await openBlob(
+        x.receipt?.name ?? "receipt",
+        x.receipt?.mime ?? "application/octet-stream",
+        await fetchMyPayoutReceipt(x.id),
+      );
+      if (said) say(said);
+    } catch (e) {
+      say(errorText(e, "That receipt could not be opened."));
+    }
+  };
 
   const withdraw = useMutation({
     // Two decimals, like the web: paise are real but a third one is a typo the
@@ -159,6 +176,7 @@ export default function WalletScreen() {
                 x={x}
                 first={i === 0}
                 currency={w.currency}
+                onReceipt={x.hasReceipt ? () => void receipt(x) : undefined}
                 onCancel={x.status === "REQUESTED" ? () => cancel.mutate(x.id) : undefined}
               />
             ))}
@@ -237,11 +255,13 @@ function Withdrawal({
   first,
   currency,
   onCancel,
+  onReceipt,
 }: {
   x: MyWithdrawal;
   first: boolean;
   currency: string;
   onCancel?: () => void;
+  onReceipt?: () => void;
 }) {
   return (
     <Row
@@ -250,8 +270,12 @@ function Withdrawal({
       meta={[x.reference ? `ref ${x.reference}` : null, x.note, fmtDay(x.processedAt ?? x.createdAt)]
         .filter(Boolean)
         .join(" · ")}
+      meta2={onReceipt ? "Tap to see the receipt" : undefined}
       right={<Pill label={x.status} tone={TONE[x.status] ?? "default"} />}
-      onPress={onCancel}
+      /* A receipt to show beats a cancel to offer: one is only on a request
+         still waiting, the other only on money already sent, so the two never
+         want the same row. */
+      onPress={onReceipt ?? onCancel}
     />
   );
 }

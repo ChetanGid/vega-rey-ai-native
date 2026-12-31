@@ -18,6 +18,7 @@ import { AskSheet } from "../../src/components/AskSheet";
 import { RoleSheet } from "../../src/components/RoleSheet";
 import { AssignSheet } from "../../src/components/AssignSheet";
 import { ProfilePanel } from "../../src/components/ProfilePanel";
+import { HiringRecordPanel } from "../../src/components/HiringRecordPanel";
 import { EditRecord } from "../../src/components/EditRecord";
 import { api, errorText, fmtDay, fmtMoney, fmtTime, OPEN_STATUSES, plainTitle } from "../../src/lib/api";
 import { useProjectsOf } from "../../src/lib/assign";
@@ -133,6 +134,8 @@ export default function PersonScreen() {
           ) : null}
 
           <ProfilePanel employeId={id} fullName={p.fullName} />
+
+          <HiringRecordPanel hire={d.hire} />
 
           {projects.rows.length ? (
             <Section label="In these projects">

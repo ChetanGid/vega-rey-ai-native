@@ -16,7 +16,8 @@ import {
 } from "../../../src/components/ui";
 import { Sheet } from "../../../src/components/Sheet";
 import { WorkPanel } from "../../../src/components/WorkPanel";
-import { api, errorText, fmtDay, fmtMoney } from "../../../src/lib/api";
+import { api, errorText, fetchTicketFile, fmtDay, fmtMoney } from "../../../src/lib/api";
+import { openBlob } from "../../../src/lib/attach";
 import { useFlash } from "../../../src/lib/flash";
 import { keys } from "../../../src/lib/query";
 import { budgetText } from "../../tickets";
@@ -51,6 +52,18 @@ export default function FreelancerTicket() {
   /* Null until the ticket is mine. The panel below is the whole of the
      delivery side, so there is nothing to draw before then. */
   const work = q.data?.work ?? null;
+
+  /* The bytes, then the phone's own viewer. Whatever openBlob has to say —
+     no app for this kind of file, usually — is said in the flash bar rather
+     than swallowed. */
+  const openFile = async (fileId: string, name: string, mime: string | null) => {
+    try {
+      const said = await openBlob(name, mime ?? "application/octet-stream", await fetchTicketFile(id, fileId));
+      if (said) say(said);
+    } catch (e) {
+      say(errorText(e, "That file could not be opened."));
+    }
+  };
 
   const refresh = () => {
     void qc.invalidateQueries({ queryKey: keys.boardTicket(id) });
@@ -201,7 +214,14 @@ export default function FreelancerTicket() {
         {ticket.files.length ? (
           <Section label="FILES THEY SHARED">
             {ticket.files.map((f, i) => (
-              <Row key={f.id} first={i === 0} title={f.name} meta={f.mime ?? undefined} />
+              <Row
+                key={f.id}
+                first={i === 0}
+                title={f.name}
+                meta={f.mime ?? undefined}
+                meta2="Tap to open"
+                onPress={() => void openFile(f.id, f.name, f.mime)}
+              />
             ))}
           </Section>
         ) : null}

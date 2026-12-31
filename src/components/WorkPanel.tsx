@@ -6,6 +6,7 @@ import { Sheet } from "./Sheet";
 import {
   api,
   errorText,
+  fetchTicketFile,
   fmtDay,
   uploadDeliveryFile,
   type Delivery,
@@ -14,6 +15,7 @@ import {
 } from "../lib/api";
 import { keys } from "../lib/query";
 import { MAX_TICKET, fileSizeWords, pickUploads } from "../lib/upload";
+import { openBlob } from "../lib/attach";
 import { colors, hairline, radius, space, type as t } from "../theme";
 
 /**
@@ -162,7 +164,12 @@ export function WorkPanel({
 
         {/* Newest first: the one being talked about is the last one sent. */}
         {[...work.deliveries].reverse().map((d, i) => (
-          <DeliveryCard key={d.id} d={d} first={i === 0 && status !== "PAID" && status !== "SUBMITTED"} />
+          <DeliveryCard
+            key={d.id}
+            d={d}
+            ticketId={ticketId}
+            first={i === 0 && status !== "PAID" && status !== "SUBMITTED"}
+          />
         ))}
 
         {!work.deliveries.length && !working ? (
@@ -288,7 +295,19 @@ export function WorkPanel({
 }
 
 /** One delivery already sent, and what the team said about it. */
-function DeliveryCard({ d, first }: { d: Delivery; first: boolean }) {
+function DeliveryCard({ d, ticketId, first }: { d: Delivery; ticketId: string; first: boolean }) {
+  const [opening, setOpening] = useState<string | null>(null);
+  const open = async (fileId: string, name: string, mime: string) => {
+    setOpening(fileId);
+    try {
+      await openBlob(name, mime || "application/octet-stream", await fetchTicketFile(ticketId, fileId));
+    } catch {
+      // Nothing to say here that the row does not already show: the file is
+      // listed either way, and a card is not the place for an error bar.
+    } finally {
+      setOpening(null);
+    }
+  };
   const tone = d.status === "ACCEPTED" ? "ok" : d.status === "CHANGES_REQUESTED" ? "warn" : "default";
   const label = d.status === "ACCEPTED" ? "Accepted" : d.status === "CHANGES_REQUESTED" ? "Changes asked for" : "With the team";
   return (
@@ -306,8 +325,13 @@ function DeliveryCard({ d, first }: { d: Delivery; first: boolean }) {
         </Text>
       ))}
       {d.files.map((f) => (
-        <Text key={f.id} style={[t.small, { marginTop: 2 }]} numberOfLines={1}>
-          {f.name} · {fileSizeWords(f.size)}
+        <Text
+          key={f.id}
+          style={[t.small, { marginTop: 2, color: colors.accent }]}
+          numberOfLines={1}
+          onPress={() => void open(f.id, f.name, f.mime)}
+        >
+          {f.name} · {opening === f.id ? "opening…" : fileSizeWords(f.size)}
         </Text>
       ))}
 
