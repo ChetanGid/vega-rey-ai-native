@@ -26,6 +26,7 @@ import {
   type SalaryFrequency,
 } from "../../../src/lib/api";
 import { pickDocument, pickPhoto, type Picked } from "../../../src/lib/attach";
+import { uuid } from "../../../src/lib/id";
 import { keys } from "../../../src/lib/query";
 import { colors, fonts, hairline, radius, space, type as t } from "../../../src/theme";
 
@@ -113,9 +114,7 @@ export default function RegisterHire() {
 
   /* Made once, here, and sent with every attempt: a retry after a timeout
      must not hire the same person twice. */
-  const [submissionId] = useState(
-    () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`,
-  );
+  const [submissionId] = useState(uuid);
 
   const info = useQuery({
     queryKey: keys.hireForm(company, hire),
@@ -355,7 +354,14 @@ export default function RegisterHire() {
                 maxLength={255}
               />
               <Field label="MOBILE NUMBER" value={phone} onChangeText={setPhone} keyboardType="phone-pad" maxLength={19} />
-              <DateField label="DATE OF BIRTH" value={born} onChange={setBorn} />
+              {/* notBefore={null}, or the only birth dates on offer are
+                  today and later. The picker defaults to today-or-later
+                  because most dates in this app are deadlines; a date of
+                  birth is the opposite kind of date. The website puts no
+                  floor under any of these three, and neither does the
+                  server: the only rule is that joining is not before the
+                  offer, which this screen checks itself. */}
+              <DateField label="DATE OF BIRTH" value={born} onChange={setBorn} notBefore={null} />
 
               <Text style={t.label}>GENDER</Text>
               <View style={[chipRow, { marginTop: space.sm, marginBottom: space.md }]}>
@@ -502,8 +508,8 @@ export default function RegisterHire() {
             </Group>
 
             <Group label="JOINING">
-              <DateField label="OFFER DATE" value={offerDate} onChange={setOfferDate} />
-              <DateField label="JOINING DATE" value={joiningDate} onChange={setJoiningDate} />
+              <DateField label="OFFER DATE" value={offerDate} onChange={setOfferDate} notBefore={null} />
+              <DateField label="JOINING DATE" value={joiningDate} onChange={setJoiningDate} notBefore={null} />
 
               <Text style={t.label}>EMPLOYMENT STATUS</Text>
               <View style={[chipRow, { marginTop: space.sm, marginBottom: space.md }]}>
