@@ -889,6 +889,24 @@ export interface HireResult {
   balanceAfter: number;
 }
 
+/* The sheet's own summary, and it is data rather than layout.
+ *
+ * The labels differ company by company — "Regulator key-function seats" and
+ * "B2C-only seats (licensed entity)" belong to one company and nowhere else —
+ * so the server sends label/value pairs and the screen prints what it is
+ * given. Nothing here is computed on this side; a count that disagreed with
+ * the sheet it sits above would be worse than no count.
+ *
+ * `block` is which of the three columns a fact sat in on the website: 1 is
+ * the wide descriptive pairs, 2 and 3 are the figures. A phone has one
+ * column, so the blocks become three groups down the page in that order.
+ */
+export interface CompanyAbout {
+  facts: { block: number; label: string; value: string }[];
+  /** How to read the sheet, in the company's own words. */
+  notes: string[];
+}
+
 export interface CompanyMembers {
   company: { id: string; name: string; isActive: boolean; industry: { id: string; name: string } };
   canManage: boolean;
@@ -903,6 +921,8 @@ export interface CompanyMembers {
   canPublishHire?: boolean;
   /** Whose wallet an approved budget may be credited to. */
   hireMinisters?: { id: string; fullName: string }[];
+  /** Absent for a company that has no sheet summary written for it. */
+  about?: CompanyAbout | null;
 }
 
 /** The fixed vocabulary a ticket and a freelancer are matched on. */

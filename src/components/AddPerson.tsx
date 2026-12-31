@@ -23,12 +23,17 @@ export function AddPerson({
   visible,
   onClose,
   onAdded,
+  companyId,
 }: {
   visible: boolean;
   onClose: () => void;
   onAdded: (p: Person) => void;
+  /** Another company than my own. The departments and designations offered
+   *  must be that company's, or the new person lands in a team the company
+   *  does not have. */
+  companyId?: string;
 }) {
-  const { add } = usePeopleActions();
+  const { add } = usePeopleActions(companyId);
   const say = useFlash();
   return (
     <Sheet
@@ -40,6 +45,7 @@ export function AddPerson({
     >
       {visible ? (
         <Body
+          companyId={companyId}
           busy={add.isPending}
           error={add.isError ? errorText(add.error) : null}
           onCancel={onClose}
@@ -65,9 +71,11 @@ function Body({
   error,
   onCreate,
   onCancel,
+  companyId,
 }: {
   busy: boolean;
   error: string | null;
+  companyId?: string;
   onCreate: (b: {
     loginId: string;
     fullName: string;
@@ -86,8 +94,8 @@ function Body({
   const [designationId, setDesignationId] = useState("");
   const [departmentId, setDepartmentId] = useState("");
 
-  const { designations } = useDesignations();
-  const { departments } = useStructure();
+  const { designations } = useDesignations(companyId);
+  const { departments } = useStructure(companyId);
 
   /* The three server rules, checked here so the button explains itself:
      a name, a login id of two or more, a password of six or more. */

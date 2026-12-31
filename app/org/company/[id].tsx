@@ -5,6 +5,8 @@ import { router, Stack, useLocalSearchParams } from "expo-router";
 import { Button, Empty, errorParts, ErrorState, Loading, OfflineBar, Pill, Row, Screen, Section, Stat } from "../../../src/components/ui";
 import { useOnline } from "../../../src/lib/useOnline";
 import { Chip, chipRow } from "../../../src/components/Sheet";
+import { AddPerson } from "../../../src/components/AddPerson";
+import { AddDepartment } from "../../../src/components/AddDepartment";
 import { AssignSheet } from "../../../src/components/AssignSheet";
 import { api, errorText, type IndustryBreakdownTeamPerson } from "../../../src/lib/api";
 import { useAuth } from "../../../src/lib/auth";
@@ -52,6 +54,10 @@ export default function CompanyScreen() {
   const q = useBreakdown(industryId);
   const [cut, setCut] = useState<"teams" | "positions">("teams");
   const [assigning, setAssigning] = useState<{ id: string; name: string } | null>(null);
+  /* Adding to *this* company, which is not always my own: both sheets are
+     told which, or they would offer my company's departments. */
+  const [addingPerson, setAddingPerson] = useState(false);
+  const [addingDept, setAddingDept] = useState(false);
 
   const company = useMemo(
     () => (q.data?.companies ?? []).find((c) => c.id === id),
@@ -109,6 +115,17 @@ export default function CompanyScreen() {
                 onPress={() => router.push({ pathname: "/org/members/[company]", params: { company: id } })}
               />
             </Section>
+
+            {company.canManage ? (
+              <View style={{ flexDirection: "row", gap: space.sm, paddingHorizontal: space.lg, paddingTop: space.md }}>
+                <View style={{ flex: 1 }}>
+                  <Button variant="secondary" icon="addPerson" label="Add person" onPress={() => setAddingPerson(true)} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Button variant="secondary" icon="plus" label="Add department" onPress={() => setAddingDept(true)} />
+                </View>
+              </View>
+            ) : null}
 
             <View style={[chipRow, { paddingHorizontal: space.lg, paddingTop: space.lg }]}>
               <Chip label="By team" on={cut === "teams"} onPress={() => setCut("teams")} small />
@@ -216,6 +233,22 @@ export default function CompanyScreen() {
           setAssigning(null);
           router.push({ pathname: "/task/[id]", params: { id: task.id } });
         }}
+      />
+      <AddPerson
+        visible={addingPerson}
+        companyId={id}
+        onClose={() => setAddingPerson(false)}
+        onAdded={() => {
+          setAddingPerson(false);
+          void q.refetch();
+        }}
+      />
+
+      <AddDepartment
+        visible={addingDept}
+        companyId={id}
+        onClose={() => setAddingDept(false)}
+        onAdded={() => void q.refetch()}
       />
     </Screen>
   );

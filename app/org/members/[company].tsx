@@ -15,6 +15,7 @@ import {
 } from "../../../src/components/ui";
 import { Chip, chipRow } from "../../../src/components/Sheet";
 import { HiringSheet, hireStage } from "../../../src/components/Hiring";
+import { CompanySheet } from "../../../src/components/CompanySheet";
 import { api, errorText, type OrgMember } from "../../../src/lib/api";
 import { keys } from "../../../src/lib/query";
 import { colors, space, type as t } from "../../../src/theme";
@@ -47,6 +48,10 @@ export default function Members() {
   /* Which seat's hiring is open. A seat only: an account has nothing to hire
      for, so tapping one does nothing rather than opening an empty sheet. */
   const [openSeat, setOpenSeat] = useState<string | null>(null);
+  /* Which department, when one is picked. Search already matches a team's
+     name, but on a sheet of a hundred seats "Compliance" is a column you want
+     to stand in, not a word you want to keep retyping. */
+  const [dept, setDept] = useState<string | null>(null);
 
   const view = useQuery({
     queryKey: keys.companyMembers(company),
@@ -79,11 +84,14 @@ export default function Members() {
     const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
     return all.filter((m) => {
       if (status && m.status !== status) return false;
+      // Either column of the sheet: a sub-department's rows belong to their
+      // parent too, which is how the website's dropdown reads.
+      if (dept && m.departmentId !== dept && m.subDepartmentId !== dept) return false;
       if (!words.length) return true;
       const text = `${m.name ?? ""} ${m.title} ${m.status ?? ""} ${deptName(m)}`.toLowerCase();
       return words.every((w) => text.includes(w));
     });
-  }, [d, q, status, deptName]);
+  }, [d, q, status, dept, deptName]);
 
   return (
     <Screen>
@@ -107,6 +115,27 @@ export default function Members() {
           <View style={{ paddingHorizontal: space.lg, paddingTop: space.md }}>
             <Field label="" value={q} onChangeText={setQ} placeholder="Search by name, title or team" autoCapitalize="none" />
           </View>
+
+          <CompanySheet about={d.about} />
+
+          {d.departments.length ? (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={[chipRow, { flexWrap: "nowrap", paddingHorizontal: space.lg, paddingTop: space.md }]}
+            >
+              <Chip label="All departments" small on={dept === null} onPress={() => setDept(null)} />
+              {d.departments.map((x) => (
+                <Chip
+                  key={x.id}
+                  label={x.name}
+                  small
+                  on={dept === x.id}
+                  onPress={() => setDept(dept === x.id ? null : x.id)}
+                />
+              ))}
+            </ScrollView>
+          ) : null}
 
           {statuses.length ? (
             <ScrollView
@@ -139,7 +168,7 @@ export default function Members() {
                 title={m.isAssigned && m.name ? m.name : m.title}
                 meta={m.isAssigned && m.name ? m.title : "Nobody in this seat yet"}
                 meta2={
-                  [deptName(m), m.reportsTo ? `reports to ${m.reportsTo}` : null, m.engagement, hireStage(m)]
+                  [deptName(m), m.level, m.reportsTo ? `reports to ${m.reportsTo}` : null, m.engagement, hireStage(m)]
                     .filter(Boolean)
                     .join(" · ") || undefined
                 }
